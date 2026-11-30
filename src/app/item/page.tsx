@@ -522,9 +522,13 @@ function ItemView() {
               {owner.who} · {owner.what} · {owner.activity}
             </p>
           </div>
-          <div className="flex flex-col items-end gap-1">
-            <StatusBadge d={d} />
-            <DueText d={d} />
+          <div className="flex items-start gap-4">
+            {/* The full speaker guide and downloads, kept apart from this task's own notes. */}
+            {session && activity && <SpeakerGuidelinesButton activity={activity} />}
+            <div className="flex flex-col items-end gap-1">
+              <StatusBadge d={d} />
+              <DueText d={d} />
+            </div>
           </div>
         </div>
       </div>
@@ -596,14 +600,13 @@ function ItemView() {
             </CardContent>
           </Card>
 
-          {(d.guidelines?.length || (session && activity?.guidelines.length)) && (
+          {!!d.guidelines?.length && (
             <Card>
               <CardHeader>
                 <CardTitle className="text-base">Guidelines</CardTitle>
               </CardHeader>
-              <CardContent className="space-y-4">
+              <CardContent>
                 <TaskGuidelines items={d.guidelines} />
-                {session && activity && <SpeakerGuidelinesButton activity={activity} />}
               </CardContent>
             </Card>
           )}
