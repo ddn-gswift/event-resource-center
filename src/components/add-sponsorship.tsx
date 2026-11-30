@@ -2,24 +2,18 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { PlusIcon } from "lucide-react";
 import { useStore } from "@/lib/store";
-import { PageHeader, RequireRole } from "@/components/app-shell";
-import { StatusBadge } from "@/components/status";
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { NativeSelect } from "@/components/ui/native-select";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { isDone, isOverdue } from "@/lib/rules";
 
-function AddSponsorship({ open, onOpenChange }: { open: boolean; onOpenChange: (v: boolean) => void }) {
+export function AddSponsorship({ open, onOpenChange, sponsorName = "" }: { open: boolean; onOpenChange: (v: boolean) => void; sponsorName?: string }) {
   const store = useStore();
   const { state } = store;
-  const [sponsor, setSponsor] = React.useState("");
+  const [sponsor, setSponsor] = React.useState(sponsorName);
   const [packageId, setPackageId] = React.useState(state.packages[0]?.id ?? "");
   const [contactIds, setContactIds] = React.useState<string[]>([]);
   const [extra, setExtra] = React.useState("");
@@ -83,7 +77,7 @@ function AddSponsorship({ open, onOpenChange }: { open: boolean; onOpenChange: (
               ))}
             </div>
             <p className="text-muted-foreground text-xs">
-              New contacts are added on the <Link className="underline" href="/admin/people/">People</Link> page.
+              New contacts are added on the <Link className="underline" href="/admin/settings/">Admin</Link> tab.
             </p>
           </fieldset>
           <div className="space-y-1.5">
@@ -101,69 +95,3 @@ function AddSponsorship({ open, onOpenChange }: { open: boolean; onOpenChange: (
   );
 }
 
-function Sponsors() {
-  const { state } = useStore();
-  const [adding, setAdding] = React.useState(false);
-  return (
-    <>
-      <PageHeader
-        title="Sponsors"
-        description="Sold packages, what each sponsor owes, and proofs waiting on them."
-        actions={
-          <Button onClick={() => setAdding(true)}>
-            <PlusIcon /> Add sponsorship
-          </Button>
-        }
-      />
-      <div className="grid gap-4 md:grid-cols-2">
-        {state.sponsorships.map((sh) => {
-          const pk = state.packages.find((p) => p.id === sh.packageId)!;
-          const act = state.activities.find((a) => a.id === sh.activityId)!;
-          const items = state.deliverables.filter((d) => d.ownerId === sh.id).sort((a, b) => a.dueDate.localeCompare(b.dueDate));
-          const done = items.filter(isDone).length;
-          const overdue = items.filter((d) => isOverdue(d)).length;
-          return (
-            <Card key={sh.id}>
-              <CardHeader>
-                <div className="flex items-center gap-2">
-                  <Badge variant="secondary">{act.name}</Badge>
-                  {overdue > 0 && <Badge variant="destructive">{overdue} overdue</Badge>}
-                </div>
-                <CardTitle className="mt-1">{sh.sponsor}</CardTitle>
-                <CardDescription>
-                  {pk.name} · {done} of {items.length} approved
-                  <br />
-                  {sh.contactIds.map((id) => state.participants.find((p) => p.id === id)?.name).join(", ")}
-                </CardDescription>
-              </CardHeader>
-              <CardContent>
-                <ul className="divide-y text-sm">
-                  {items.map((d) => (
-                    <li key={d.id}>
-                      <Link href={`/item/?id=${d.id}`} className="hover:bg-muted/50 -mx-2 flex items-center justify-between gap-2 rounded px-2 py-1.5">
-                        <span>{d.label}</span>
-                        <StatusBadge d={d} />
-                      </Link>
-                    </li>
-                  ))}
-                </ul>
-                <Button variant="link" className="mt-2 h-auto px-0" asChild>
-                  <Link href={`/portal/?as=${sh.contactIds[0]}`}>Preview sponsor page</Link>
-                </Button>
-              </CardContent>
-            </Card>
-          );
-        })}
-      </div>
-      <AddSponsorship open={adding} onOpenChange={setAdding} />
-    </>
-  );
-}
-
-export default function SponsorsPage() {
-  return (
-    <RequireRole role="admin">
-      <Sponsors />
-    </RequireRole>
-  );
-}

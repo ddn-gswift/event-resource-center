@@ -175,7 +175,13 @@ function ItemView() {
   const locked = isLocked(d);
   const lastProof = [...d.submissions].reverse().find((s) => s.isProof);
   const lastSubmission = [...d.submissions].reverse().find((s) => !s.isProof);
-  const backHref = isAdmin ? "/admin/" : "/portal/";
+  const sponsorship = d.ownerType === "sponsorship" ? state.sponsorships.find((s) => s.id === d.ownerId) : null;
+  const backHref = !isAdmin
+    ? "/portal/"
+    : sponsorship
+      ? `/admin/sponsor/?s=${encodeURIComponent(sponsorship.sponsor)}`
+      : `/admin/speakers/#${d.ownerId}`;
+  const backLabel = !isAdmin ? "Back" : sponsorship ? sponsorship.sponsor : "Speakers";
   const session = d.ownerType === "session" ? state.sessions.find((s) => s.id === d.ownerId) : null;
   const activity = state.activities.find((a) => a.id === (session?.activityId ?? state.sponsorships.find((s) => s.id === d.ownerId)?.activityId));
 
@@ -190,7 +196,7 @@ function ItemView() {
     <div className="space-y-6">
       <div>
         <Link href={backHref} className="text-muted-foreground text-sm hover:underline">
-          ← Back
+          ← {backLabel}
         </Link>
         <div className="mt-2 flex flex-wrap items-start justify-between gap-4">
           <div>

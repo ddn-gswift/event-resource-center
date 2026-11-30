@@ -100,6 +100,9 @@ export const TYPE_INFO: Record<DeliverableType, TypeInfo> = {
   pop_form: { label: "POP requirements", input: "form", formats: [], maxBytes: 0, rules: "What proof of performance you need, in your words. Feeds our POP shot list for show week." },
 };
 
+/** Asked once per sponsor, not once per area. */
+export const SPONSOR_LEVEL_TYPES: DeliverableType[] = ["logo_full", "logo_knockout", "brand_guidelines"];
+
 export const STATUS_LABEL: Record<Status, string> = {
   not_started: "Not started",
   submitted: "Submitted",

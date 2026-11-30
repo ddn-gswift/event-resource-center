@@ -145,6 +145,8 @@ export interface Deliverable {
   formats?: string[];
   note?: string;
   reopened?: boolean;
+  /** Sponsor-wide brand files (logos, guidelines): asked once per sponsor, used for every area. */
+  sponsorLevel?: boolean;
   submissions: Submission[];
   comments: Comment[];
 }

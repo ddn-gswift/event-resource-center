@@ -8,9 +8,15 @@ This is a proof of concept. All data is mock data, seeded from SC26 Chicago and 
 
 Sign in from the demo accounts list, or enter a seeded email (for example `dana.whitfield@example.com`) to see the magic-link step.
 
-- **Admin** (Alex, Jordan, Casey, Riley): deliverables board with filters, review and comments, proof posting, reopen and due date changes, schedule editing, CSV export, sponsors, people with invite links, activity log.
-- **Speaker** (Dana Whitfield, Lena Park…): session, guidelines, and the items owed, nearest deadline first.
-- **Sponsor contact** (Rachel Ng, Omar Haddad…): package particulars, items owed, proofs to approve.
+- **Admin** (Alex, Jordan, Casey, Riley):
+  - **Sponsors**: one card per sponsor. Each sponsor page has brand files (logos, guidelines, asked once) then a section per area (Demo zone, Convergence…).
+  - **Speakers**: sessions by day, each with its speakers and their items. Edit time, place or speakers on the fly. CSV export of sessions with deck links.
+  - **All items**: the flat list, filterable, for chasing.
+  - **Admin**: directory with sign-in links, activity log, package templates.
+- **Speaker** (Dana Whitfield, Lena Park…): one card per session with guidelines and the items owed.
+- **Sponsor contact** (Rachel Ng, Omar Haddad…): one card for the sponsor, broken down by area, with proofs to approve.
+
+**Temporary view switcher:** signed in as Alex Morgan, the amber "View as" menu in the header switches to any admin, speaker or sponsor contact, and back. Remove before real use (`ViewSwitcher` in `src/components/app-shell.tsx`).
 
 ## What's real vs mocked
 

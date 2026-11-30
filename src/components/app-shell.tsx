@@ -8,15 +8,52 @@ import { cn } from "@/lib/utils";
 import { formatDate } from "@/lib/rules";
 
 const ADMIN_NAV = [
-  { href: "/admin/", label: "Deliverables" },
-  { href: "/admin/schedule/", label: "Schedule" },
-  { href: "/admin/sponsors/", label: "Sponsors" },
-  { href: "/admin/people/", label: "People" },
-  { href: "/admin/log/", label: "Activity log" },
+  { href: "/admin/", label: "Sponsors", match: ["/admin", "/admin/sponsor"] },
+  { href: "/admin/speakers/", label: "Speakers", match: ["/admin/speakers"] },
+  { href: "/admin/items/", label: "All items", match: ["/admin/items"] },
+  { href: "/admin/settings/", label: "Admin", match: ["/admin/settings"] },
 ];
 
+/** Temporary: lets Alex Morgan see the app as any role. Remove before real use. */
+function ViewSwitcher() {
+  const { state, me, switchTo } = useStore();
+  const router = useRouter();
+  const groups: { label: string; role: string }[] = [
+    { label: "Admins", role: "admin" },
+    { label: "Speakers", role: "speaker" },
+    { label: "Sponsor contacts", role: "sponsor_contact" },
+  ];
+  return (
+    <label className="flex items-center gap-2 rounded-md border border-dashed border-amber-400 bg-amber-50 px-2 py-1 text-xs text-amber-900">
+      <span className="font-medium whitespace-nowrap">View as</span>
+      <select
+        aria-label="View as"
+        className="max-w-56 bg-transparent text-xs outline-none"
+        value={me?.id}
+        onChange={(e) => {
+          const p = state.participants.find((x) => x.id === e.target.value)!;
+          switchTo(p.id);
+          router.push(p.role === "admin" ? "/admin/" : "/portal/");
+        }}
+      >
+        {groups.map((g) => (
+          <optgroup key={g.role} label={g.label}>
+            {state.participants
+              .filter((p) => p.role === g.role)
+              .map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.name} ({p.role === "admin" ? p.title : p.company})
+                </option>
+              ))}
+          </optgroup>
+        ))}
+      </select>
+    </label>
+  );
+}
+
 export function AppShell({ children }: { children: React.ReactNode }) {
-  const { me, state, signOut, resetDemo } = useStore();
+  const { me, state, signOut, resetDemo, canSwitch } = useStore();
   const pathname = usePathname();
   const router = useRouter();
   const ev = state.events[0];
@@ -49,7 +86,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           {isAdmin && (
             <nav className="flex flex-wrap items-center gap-1">
               {ADMIN_NAV.map((n) => {
-                const active = n.href === "/admin/" ? pathname === "/admin/" || pathname === "/admin" : pathname.startsWith(n.href.replace(/\/$/, ""));
+                const path = pathname.replace(/\/$/, "");
+                const active = n.match.includes(path);
                 return (
                   <Link
                     key={n.href}
@@ -63,6 +101,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             </nav>
           )}
           <div className="ml-auto flex items-center gap-3">
+            {canSwitch && <ViewSwitcher />}
             {me && (
               <>
                 <span className="text-right text-sm leading-tight">

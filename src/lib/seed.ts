@@ -1,4 +1,4 @@
-import { addDays, today, TYPE_INFO } from "./rules";
+import { addDays, SPONSOR_LEVEL_TYPES, today, TYPE_INFO } from "./rules";
 import type {
   Activity,
   AppState,
@@ -13,7 +13,7 @@ import type {
   SubmissionContent,
 } from "./types";
 
-export const STATE_VERSION = 5;
+export const STATE_VERSION = 6;
 
 /**
  * Sample data built from SC26 Chicago: real activities and venues,
@@ -280,10 +280,15 @@ export function buildSeed(): AppState {
       comments: [],
     });
   }
+  const haveBrandFiles = new Set<string>();
   for (const sh of sponsorships) {
     const pk = packages.find((p) => p.id === sh.packageId)!;
     for (const item of pk.deliverables) {
+      const sponsorLevel = SPONSOR_LEVEL_TYPES.includes(item.type);
+      if (sponsorLevel && haveBrandFiles.has(`${sh.sponsor}|${item.type}`)) continue;
+      if (sponsorLevel) haveBrandFiles.add(`${sh.sponsor}|${item.type}`);
       deliverables.push({
+        sponsorLevel,
         id: `d${++n}`,
         eventId: ev.id,
         ownerType: "sponsorship",

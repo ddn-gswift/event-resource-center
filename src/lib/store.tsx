@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import { buildSeed, STATE_VERSION } from "./seed";
-import { TYPE_INFO, today } from "./rules";
+import { SPONSOR_LEVEL_TYPES, TYPE_INFO, today } from "./rules";
 import type { AppState, Deliverable, Participant, Session, Sponsorship, Status, SubmissionContent } from "./types";
 
 // Mock backend. Everything lives in this browser's localStorage. Each action
@@ -11,6 +11,9 @@ import type { AppState, Deliverable, Participant, Session, Sponsorship, Status, 
 
 const STATE_KEY = "erc-state";
 const SESSION_KEY = "erc-session";
+const SWITCH_KEY = "erc-switch-origin";
+/** Temporary: this admin gets the "view as" switcher. */
+export const SWITCHER_ADMIN_ID = "p_admin_brand";
 
 const uid = (p: string) => `${p}_${Math.random().toString(36).slice(2, 9)}`;
 const now = () => new Date().toISOString();
@@ -22,6 +25,10 @@ interface Store {
   redeemLink: (token: string) => Participant | null;
   signInAs: (participantId: string) => void;
   signOut: () => void;
+  /** Temporary view switcher. Who started switching, if anyone. */
+  switchOrigin: string | null;
+  canSwitch: boolean;
+  switchTo: (participantId: string) => void;
   resetDemo: () => void;
 
   addParticipant: (p: Omit<Participant, "id">) => { participant: Participant; token: string } | { error: string };
@@ -58,6 +65,7 @@ function load(): AppState {
 export function StoreProvider({ children }: { children: React.ReactNode }) {
   const [state, setState] = React.useState<AppState | null>(null);
   const [meId, setMeId] = React.useState<string | null>(null);
+  const [switchOrigin, setSwitchOrigin] = React.useState<string | null>(null);
 
   // Browser only: read storage after mount so the static HTML stays neutral.
   React.useEffect(() => {
@@ -66,6 +74,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     setState(load());
     try {
       setMeId(localStorage.getItem(SESSION_KEY));
+      setSwitchOrigin(localStorage.getItem(SWITCH_KEY));
     } catch {
       /* ignore */
     }
@@ -85,6 +94,16 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     try {
       if (id) localStorage.setItem(SESSION_KEY, id);
       else localStorage.removeItem(SESSION_KEY);
+    } catch {
+      /* ignore */
+    }
+  };
+
+  const persistOrigin = (id: string | null) => {
+    setSwitchOrigin(id);
+    try {
+      if (id) localStorage.setItem(SWITCH_KEY, id);
+      else localStorage.removeItem(SWITCH_KEY);
     } catch {
       /* ignore */
     }
@@ -130,6 +149,14 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     },
     signOut() {
       persistSession(null);
+      persistOrigin(null);
+    },
+    switchOrigin,
+    canSwitch: switchOrigin === SWITCHER_ADMIN_ID || meId === SWITCHER_ADMIN_ID,
+    switchTo(participantId) {
+      const origin = switchOrigin ?? meId;
+      persistOrigin(participantId === origin ? null : origin);
+      persistSession(participantId);
     },
     resetDemo() {
       setState(buildSeed());
@@ -201,9 +228,18 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
           particulars: [...pk.particulars, ...(extra ? [extra] : [])],
           contactIds,
         };
-        const items = pk.deliverables.map((it) =>
-          newDeliverable(ev.id, "sponsorship", sh.id, it.type, it.label, addDaysSafe(ev.startDate, -ev.defaultDeadlines[it.deadline]), "p_admin_brand", undefined, it.formats)
+        // Logos and guidelines are asked once per sponsor. Skip any the sponsor already owes from another area.
+        const existing = new Set(
+          s.deliverables
+            .filter((d) => d.sponsorLevel && s.sponsorships.some((x) => x.id === d.ownerId && x.sponsor === sponsor))
+            .map((d) => d.type)
         );
+        const items = pk.deliverables
+          .filter((it) => !(SPONSOR_LEVEL_TYPES.includes(it.type) && existing.has(it.type)))
+          .map((it) => ({
+            ...newDeliverable(ev.id, "sponsorship", sh.id, it.type, it.label, addDaysSafe(ev.startDate, -ev.defaultDeadlines[it.deadline]), "p_admin_brand", undefined, it.formats),
+            sponsorLevel: SPONSOR_LEVEL_TYPES.includes(it.type),
+          }));
         return logEntry({ ...s, sponsorships: [...s.sponsorships, sh], deliverables: [...s.deliverables, ...items] }, `Added sponsorship: ${sponsor}, ${pk.name}`);
       });
     },
@@ -331,4 +367,23 @@ export function personName(state: AppState, id?: string) {
   if (!id) return "";
   if (id === "system") return "System";
   return state.participants.find((p) => p.id === id)?.name ?? "Unknown";
+}
+
+/** Sponsorships grouped by sponsor company, in first-seen order. */
+export function sponsorGroups(state: AppState, onlyIds?: Set<string>) {
+  const map = new Map<string, Sponsorship[]>();
+  for (const sh of state.sponsorships) {
+    if (onlyIds && !onlyIds.has(sh.id)) continue;
+    map.set(sh.sponsor, [...(map.get(sh.sponsor) ?? []), sh]);
+  }
+  return [...map.entries()].map(([sponsor, sponsorships]) => ({
+    sponsor,
+    sponsorships,
+    contactIds: [...new Set(sponsorships.flatMap((s) => s.contactIds))],
+    items: state.deliverables.filter((d) => d.ownerType === "sponsorship" && sponsorships.some((s) => s.id === d.ownerId)),
+  }));
+}
+
+export function itemsFor(state: AppState, ownerId: string) {
+  return state.deliverables.filter((d) => d.ownerId === ownerId).sort((a, b) => a.dueDate.localeCompare(b.dueDate) || a.label.localeCompare(b.label));
 }
