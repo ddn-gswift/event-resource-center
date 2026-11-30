@@ -1,0 +1,395 @@
+import { addDays, today, TYPE_INFO } from "./rules";
+import type {
+  Activity,
+  AppState,
+  Deliverable,
+  DeliverableType,
+  EventRecord,
+  LogEntry,
+  PackageTemplate,
+  Participant,
+  Session,
+  Sponsorship,
+  SubmissionContent,
+} from "./types";
+
+export const STATE_VERSION = 4;
+
+/**
+ * Sample data built from SC26 Chicago: real activities, venues and partners,
+ * placeholder speaker and contact names. Dates are shifted so the show opens
+ * three to four weeks from whenever the demo is reset, which keeps deadlines live
+ * (some overdue, some upcoming).
+ */
+export function buildSeed(): AppState {
+  // Convergence day is a Monday, as at SC26: the first Monday at least 3 weeks out.
+  const base = addDays(today(), 21);
+  const [by, bm, bd] = base.split("-").map(Number);
+  const dow = new Date(by, bm - 1, bd).getDay();
+  const S = addDays(base, (8 - dow) % 7);
+  const ev: EventRecord = {
+    id: "ev_sc26",
+    name: "SC26 Chicago (sample)",
+    venue: "McCormick Place, Booth 4211",
+    startDate: S,
+    endDate: addDays(S, 3),
+    timezoneLabel: "Central",
+    defaultDeadlines: { print: 28, proof: 21, speaker_profile: 14, pop: 14, digital: 10, deck: 7 },
+    note: "SC26 activities, venues and partners. Speaker and contact names are placeholders. Dates shift so the show is always about 3 weeks out.",
+  };
+  const due = (k: keyof EventRecord["defaultDeadlines"]) => addDays(S, -ev.defaultDeadlines[k]);
+
+  const activities: Activity[] = [
+    {
+      id: "a_theater",
+      eventId: ev.id,
+      name: "Booth theater",
+      where: "Booth",
+      place: "Booth 4211, theater LED wall",
+      usedBy: "Speakers",
+      guidelines: [
+        "LED wall is 16:9. Build at 1920 x 1080.",
+        "PPTX or PPT only. No PDF, no HTML, no image-only exports.",
+        "Use the DDN slide overlay template. Keep the lower 10% of each slide clear for the overlay.",
+        "20 minute slots: 15 minutes talk, 5 minutes Q&A.",
+        "Check in at the theater stage 30 minutes before your slot.",
+        "Presenter guide: lav mic and clicker supplied, confidence monitor on stage. Sessions are recorded and posted to YouTube.",
+      ],
+    },
+    {
+      id: "a_demo",
+      eventId: ev.id,
+      name: "Demo zone",
+      where: "Booth",
+      place: "Booth 4211, demo zone",
+      usedBy: "Sponsors",
+      guidelines: [
+        "Sponsoring the demo zone means staffing it, every show hour.",
+        "Content as PPTX or MP4.",
+        "Your own laptop into the demo zone TV (HDMI), or a Mac mini we supply for more complex builds.",
+        "Demo zone print panel, full or half, built by DDN from your logo and our template.",
+      ],
+    },
+    {
+      id: "a_hosp",
+      eventId: ev.id,
+      name: "Hospitality sponsorship",
+      where: "Booth",
+      place: "Booth 4211, Perks counter",
+      usedBy: "Sponsors",
+      guidelines: ["Logo on the Perks counter signage, built by DDN.", "Loop on the two hospitality screens, MP4, 16:9, no audio."],
+    },
+    {
+      id: "a_column",
+      eventId: ev.id,
+      name: "Column takeover",
+      where: "Booth",
+      place: "Booth 4211, column tower",
+      usedBy: "Sponsors",
+      guidelines: ["Column tower LED faces are 1536 x 1152px.", "MP4 loop, 15 to 30 seconds, no audio.", "DDN lockup holds the top panel."],
+    },
+    {
+      id: "a_conv",
+      eventId: ev.id,
+      name: "Convergence",
+      where: "Off floor",
+      place: "Revel Motor Row, 2400 S Michigan Ave",
+      usedBy: "Speakers, sponsors",
+      guidelines: [
+        "Monday, all day. Customer Workshop and CAB 9am to 4:30pm. Partner Promenade and Lightning Talks 1pm to 4:30pm.",
+        "Lightning talks are 10 minutes. PPTX only.",
+        "Partner Promenade: bring your own pull-up if you like. We provide one in Convergence theme regardless.",
+      ],
+    },
+    {
+      id: "a_after",
+      eventId: ev.id,
+      name: "After Dark",
+      where: "Off floor",
+      place: "Celeste, 111 W Hubbard St",
+      usedBy: "Sponsors",
+      guidelines: [
+        "Tuesday, 7pm to 1am. Four floors, four experiences.",
+        "Each sponsored floor reads \"DDN After Dark, supported by <Sponsor>\".",
+        "DDN builds the floor branding: mirrors, coasters, table cards, gobo. You approve the proof.",
+      ],
+    },
+  ];
+
+  const P = (p: Participant) => p;
+  const participants: Participant[] = [
+    // Admins
+    P({ id: "p_graeme", name: "Graeme Swift", title: "Head of Brand", company: "DDN", email: "graeme.swift@ddn.com", role: "admin", owns: "brand" }),
+    P({ id: "p_yvonne", name: "Yvonne Morinville", title: "Partner speakers", company: "DDN", email: "yvonne.morinville@ddn.com", role: "admin", owns: "partner" }),
+    P({ id: "p_selma", name: "Selma Chang", title: "DDN speakers", company: "DDN", email: "selma.chang@ddn.com", role: "admin", owns: "ddn" }),
+    P({ id: "p_katie", name: "Katie Keller", title: "Customer speakers", company: "DDN", email: "katie.keller@ddn.com", role: "admin", owns: "customer" }),
+    // Speakers (placeholder names)
+    P({ id: "sp_whitfield", name: "Dana Whitfield", title: "Product Lead, AI Infrastructure", company: "Google Cloud", email: "dana.whitfield@example.com", role: "speaker", group: "partner" }),
+    P({ id: "sp_osei", name: "Marcus Osei", title: "Solutions Architect", company: "NVIDIA", email: "marcus.osei@example.com", role: "speaker", group: "partner" }),
+    P({ id: "sp_park", name: "Lena Park", title: "CTO", company: "Radiant", email: "lena.park@example.com", role: "speaker", group: "partner" }),
+    P({ id: "sp_ruiz", name: "Ana Ruiz", title: "Head of Platform", company: "AMPHIX", email: "ana.ruiz@example.com", role: "speaker", group: "customer" }),
+    P({ id: "sp_becker", name: "Tom Becker", title: "HPC Lead", company: "Northfield University", email: "tom.becker@example.com", role: "speaker", group: "customer" }),
+    P({ id: "sp_natarajan", name: "Priya Natarajan", title: "Principal Engineer, Infinia", company: "DDN", email: "priya.natarajan@example.com", role: "speaker", group: "ddn" }),
+    P({ id: "sp_holt", name: "James Holt", title: "VP Product, EXAScaler", company: "DDN", email: "james.holt@example.com", role: "speaker", group: "ddn" }),
+    // Sponsor contacts (placeholder names)
+    P({ id: "sc_ng", name: "Rachel Ng", title: "Partner Marketing", company: "Google Cloud", email: "rachel.ng@example.com", role: "sponsor_contact" }),
+    P({ id: "sc_carter", name: "Ben Carter", title: "Event Marketing", company: "Google Cloud", email: "ben.carter@example.com", role: "sponsor_contact" }),
+    P({ id: "sc_chen", name: "Ivy Chen", title: "Partner Marketing", company: "NVIDIA", email: "ivy.chen@example.com", role: "sponsor_contact" }),
+    P({ id: "sc_brandt", name: "Julia Brandt", title: "Marketing Manager", company: "Contoso Systems", email: "julia.brandt@example.com", role: "sponsor_contact" }),
+    P({ id: "sc_ortiz", name: "Sam Ortiz", title: "Field Marketing", company: "Vantage Networks", email: "sam.ortiz@example.com", role: "sponsor_contact" }),
+    P({ id: "sc_haddad", name: "Omar Haddad", title: "Event Lead", company: "Northwind Compute", email: "omar.haddad@example.com", role: "sponsor_contact" }),
+  ];
+
+  const sessions: Session[] = [
+    { id: "s_conv1", eventId: ev.id, activityId: "a_conv", title: "Infinia in production", date: S, start: "13:30", end: "13:40", place: "Revel Motor Row, main stage", speakerIds: ["sp_natarajan"] },
+    { id: "s_conv2", eventId: ev.id, activityId: "a_conv", title: "Scaling inference data at AMPHIX", date: S, start: "13:45", end: "13:55", place: "Revel Motor Row, main stage", speakerIds: ["sp_ruiz"] },
+    { id: "s_th1", eventId: ev.id, activityId: "a_theater", title: "Google Cloud and DDN: managed parallel file systems for AI", date: addDays(S, 1), start: "10:30", end: "10:50", place: "Booth 4211 theater", speakerIds: ["sp_whitfield"] },
+    { id: "s_th2", eventId: ev.id, activityId: "a_theater", title: "EXA7: what's new", date: addDays(S, 1), start: "13:00", end: "13:20", place: "Booth 4211 theater", speakerIds: ["sp_holt"] },
+    { id: "s_th3", eventId: ev.id, activityId: "a_theater", title: "Feeding the GPUs: training at scale", date: addDays(S, 1), start: "14:30", end: "14:50", place: "Booth 4211 theater", speakerIds: ["sp_osei"] },
+    { id: "s_th4", eventId: ev.id, activityId: "a_theater", title: "Research data pipelines at Northfield", date: addDays(S, 2), start: "11:00", end: "11:20", place: "Booth 4211 theater", speakerIds: ["sp_becker"] },
+    { id: "s_th5", eventId: ev.id, activityId: "a_theater", title: "Radiant on DDN", date: addDays(S, 2), start: "17:00", end: "17:20", place: "Booth 4211 theater", speakerIds: ["sp_park"] },
+  ];
+
+  const D = (type: DeliverableType, label: string, deadline: keyof EventRecord["defaultDeadlines"], extra: Partial<PackageTemplate["deliverables"][number]> = {}) => ({
+    type,
+    label,
+    deadline,
+    ...extra,
+  });
+  const logos = [D("logo_full", "Logo, full color", "print"), D("logo_knockout", "Logo, knockout (white)", "print")];
+
+  const packages: PackageTemplate[] = [
+    {
+      id: "pk_demo",
+      activityId: "a_demo",
+      name: "Demo zone station",
+      particulars: [
+        "One demo station in the booth demo zone, every show hour.",
+        "Sponsoring it means staffing it. Your team staffs the station every show hour. Send names with the POP form.",
+        "Content as PPTX or MP4.",
+        "Your own laptop into the demo zone TV (HDMI), or a Mac mini we supply for more complex builds.",
+        "Half-height demo zone print panel, built by DDN from your logo.",
+      ],
+      deliverables: [
+        ...logos,
+        D("brand_guidelines", "Brand guidelines", "digital"),
+        D("video_loop", "Demo content (PPTX or MP4)", "digital", { formats: ["pptx", "mp4"] }),
+        D("proof", "Demo zone print panel proof", "proof"),
+        D("pop_form", "POP requirements", "pop"),
+      ],
+    },
+    {
+      id: "pk_column",
+      activityId: "a_column",
+      name: "Column takeover",
+      particulars: ["Two faces of the column tower, all show hours.", "MP4 loop, 1536 x 1152px per face, 15 to 30 seconds, no audio.", "DDN lockup holds the top panel."],
+      deliverables: [...logos, D("brand_guidelines", "Brand guidelines", "digital"), D("video_loop", "Column loop (MP4)", "digital"), D("pop_form", "POP requirements", "pop")],
+    },
+    {
+      id: "pk_hosp",
+      activityId: "a_hosp",
+      name: "Hospitality sponsor",
+      particulars: ["Logo on the Perks counter signage, built by DDN.", "Loop on the two hospitality screens, MP4, 16:9, no audio."],
+      deliverables: [...logos, D("video_loop", "Hospitality screen loop (MP4)", "digital"), D("proof", "Perks signage proof", "proof"), D("pop_form", "POP requirements", "pop")],
+    },
+    {
+      id: "pk_promenade",
+      activityId: "a_conv",
+      name: "Partner Promenade",
+      particulars: [
+        "Partner table on the Partner Promenade, 1pm to 4:30pm.",
+        "Bring your own pull-up if you like. DDN provides one in Convergence theme regardless.",
+        "Logo on the Convergence partner wall and landing page.",
+      ],
+      deliverables: [
+        ...logos,
+        D("brand_guidelines", "Brand guidelines", "digital"),
+        D("proof", "Convergence pull-up proof", "proof"),
+        D("pop_form", "POP requirements", "pop"),
+      ],
+    },
+    {
+      id: "pk_afterdark",
+      activityId: "a_after",
+      name: "After Dark floor sponsor",
+      particulars: [
+        "One floor at Celeste, branded \"DDN After Dark, supported by <Sponsor>\".",
+        "DDN builds the floor branding: mirrors, coasters, table cards, gobo.",
+      ],
+      deliverables: [...logos, D("brand_guidelines", "Brand guidelines", "digital"), D("proof", "Floor branding proof", "proof"), D("pop_form", "POP requirements", "pop")],
+    },
+  ];
+
+  const sponsorships: Sponsorship[] = [
+    { id: "sh_google_demo", eventId: ev.id, activityId: "a_demo", packageId: "pk_demo", sponsor: "Google Cloud", particulars: [], contactIds: ["sc_ng", "sc_carter"], onSiteContact: "Carrie Skupinsky, DDN events" },
+    { id: "sh_google_prom", eventId: ev.id, activityId: "a_conv", packageId: "pk_promenade", sponsor: "Google Cloud", particulars: [], contactIds: ["sc_ng"], onSiteContact: "Carrie Skupinsky, DDN events" },
+    { id: "sh_nvidia_prom", eventId: ev.id, activityId: "a_conv", packageId: "pk_promenade", sponsor: "NVIDIA", particulars: ["Two Convergence screens allocated to NVIDIA."], contactIds: ["sc_chen"], onSiteContact: "Carrie Skupinsky, DDN events" },
+    { id: "sh_contoso_col", eventId: ev.id, activityId: "a_column", packageId: "pk_column", sponsor: "Contoso Systems", particulars: [], contactIds: ["sc_brandt"] },
+    { id: "sh_vantage_hosp", eventId: ev.id, activityId: "a_hosp", packageId: "pk_hosp", sponsor: "Vantage Networks", particulars: [], contactIds: ["sc_ortiz"] },
+    { id: "sh_northwind_ad", eventId: ev.id, activityId: "a_after", packageId: "pk_afterdark", sponsor: "Northwind Compute", particulars: ["Floor 1, Whiskey Bar. 50 seated or 125 cocktail-style."], contactIds: ["sc_haddad"] },
+    { id: "sh_contoso_ad", eventId: ev.id, activityId: "a_after", packageId: "pk_afterdark", sponsor: "Contoso Systems", particulars: ["Floor 3, Disco. 75 to 90 cocktail-style."], contactIds: ["sc_brandt"] },
+  ];
+  for (const sh of sponsorships) {
+    const pk = packages.find((p) => p.id === sh.packageId)!;
+    sh.particulars = [...pk.particulars, ...sh.particulars];
+  }
+
+  // ---- Deliverables ----
+  const deliverables: Deliverable[] = [];
+  let n = 0;
+  const reviewerFor = (group?: string) =>
+    group === "partner" ? "p_yvonne" : group === "ddn" ? "p_selma" : group === "customer" ? "p_katie" : "p_graeme";
+
+  for (const s of sessions) {
+    for (const spId of s.speakerIds) {
+      const sp = participants.find((p) => p.id === spId)!;
+      const per = (type: DeliverableType) =>
+        deliverables.push({
+          id: `d${++n}`,
+          eventId: ev.id,
+          ownerType: "session",
+          ownerId: s.id,
+          participantId: sp.id,
+          type,
+          label: TYPE_INFO[type].label,
+          dueDate: due("speaker_profile"),
+          status: "not_started",
+          reviewerId: "p_graeme",
+          submissions: [],
+          comments: [],
+        });
+      per("profile");
+      per("headshot");
+      if (sp.company !== "DDN") {
+        per("logo_full");
+        per("logo_knockout");
+      }
+    }
+    const lead = participants.find((p) => p.id === s.speakerIds[0]);
+    deliverables.push({
+      id: `d${++n}`,
+      eventId: ev.id,
+      ownerType: "session",
+      ownerId: s.id,
+      type: "deck",
+      label: "Deck",
+      dueDate: due("deck"),
+      status: "not_started",
+      reviewerId: reviewerFor(lead?.group),
+      submissions: [],
+      comments: [],
+    });
+  }
+  for (const sh of sponsorships) {
+    const pk = packages.find((p) => p.id === sh.packageId)!;
+    for (const item of pk.deliverables) {
+      deliverables.push({
+        id: `d${++n}`,
+        eventId: ev.id,
+        ownerType: "sponsorship",
+        ownerId: sh.id,
+        type: item.type,
+        label: item.label,
+        dueDate: due(item.deadline),
+        status: "not_started",
+        reviewerId: "p_graeme",
+        formats: item.formats,
+        submissions: [],
+        comments: [],
+      });
+    }
+  }
+
+  // ---- Seed some history so every state shows up ----
+  const log: LogEntry[] = [];
+  const ago = (days: number, hour = 10) => {
+    const d = new Date();
+    d.setDate(d.getDate() - days);
+    d.setHours(hour, 15, 0, 0);
+    return d.toISOString();
+  };
+  let sub = 0;
+  const find = (owner: string, type: DeliverableType, participantId?: string) =>
+    deliverables.find((d) => d.ownerId === owner && d.type === type && (!participantId || d.participantId === participantId))!;
+  const submit = (d: Deliverable, by: string, content: SubmissionContent, at: string, isProof = false) => {
+    d.submissions.push({ id: `sub${++sub}`, at, by, content, isProof });
+    log.push({ id: `l${log.length + 1}`, at, by, action: isProof ? "Posted proof" : "Submitted", deliverableId: d.id });
+  };
+  const status = (d: Deliverable, s: Deliverable["status"], by: string, at: string, comment?: string) => {
+    d.status = s;
+    if (comment) d.comments.push({ id: `c${d.comments.length + 1}${d.id}`, at, by, text: comment });
+    log.push({ id: `l${log.length + 1}`, at, by, action: `Set status: ${s.replace(/_/g, " ")}`, deliverableId: d.id, detail: comment });
+  };
+  const file = (name: string, size: number, mime: string, width?: number, height?: number): SubmissionContent => ({ kind: "file", name, size, mime, width, height });
+
+  // Google Cloud demo zone
+  let d = find("sh_google_demo", "logo_full");
+  submit(d, "sc_ng", file("GoogleCloud_logo_fullcolor.svg", 18_400, "image/svg+xml"), ago(9));
+  status(d, "approved", "p_graeme", ago(8));
+  d = find("sh_google_demo", "logo_knockout");
+  submit(d, "sc_ng", file("GoogleCloud_logo_white.png", 410_000, "image/png", 2400, 400), ago(9));
+  status(d, "changes_requested", "p_graeme", ago(8), "This is the full-color mark on a transparent background. We need the all-white version for the dark print panel.");
+  d.reopened = true;
+  d = find("sh_google_demo", "brand_guidelines");
+  submit(d, "sc_carter", { kind: "link", url: "https://drive.google.com/file/d/sample-google-cloud-brand-guidelines" }, ago(7));
+  status(d, "approved", "p_graeme", ago(6));
+  d = find("sh_google_demo", "proof");
+  submit(d, "p_graeme", file("SC26_DemoZone_GoogleCloud_panel_v1.pdf", 3_200_000, "application/pdf"), ago(1, 15), true);
+  d.status = "proof_ready";
+
+  // NVIDIA Promenade: logos in, proof still with DDN
+  d = find("sh_nvidia_prom", "logo_full");
+  submit(d, "sc_chen", file("NVIDIA_logo_horizontal.ai", 1_100_000, "application/postscript"), ago(12));
+  status(d, "approved", "p_graeme", ago(11), "Current mark, no trademark symbol. Good.");
+  d = find("sh_nvidia_prom", "logo_knockout");
+  submit(d, "sc_chen", file("NVIDIA_logo_horizontal_white.ai", 1_000_000, "application/postscript"), ago(12));
+  status(d, "approved", "p_graeme", ago(11));
+
+  // Contoso column: logos submitted, waiting on review
+  d = find("sh_contoso_col", "logo_full");
+  submit(d, "sc_brandt", file("contoso_logo.eps", 640_000, "application/postscript"), ago(5));
+  d.status = "submitted";
+  d = find("sh_contoso_col", "logo_knockout");
+  submit(d, "sc_brandt", file("contoso_logo_knockout.eps", 610_000, "application/postscript"), ago(5));
+  d.status = "submitted";
+
+  // Speakers
+  d = find("s_th1", "deck");
+  submit(d, "sp_whitfield", file("GoogleCloud_DDN_SC26_theater.pptx", 48_000_000, "application/vnd.openxmlformats-officedocument.presentationml.presentation"), ago(2));
+  d.status = "submitted";
+  d = find("s_th1", "headshot", "sp_whitfield");
+  submit(d, "sp_whitfield", file("dana_whitfield.jpg", 6_100_000, "image/jpeg", 3000, 3000), ago(4));
+  status(d, "approved", "p_graeme", ago(3));
+  d = find("s_th1", "profile", "sp_whitfield");
+  submit(d, "sp_whitfield", { kind: "form", fields: { "Preferred name": "Dana Whitfield", Title: "Product Lead, AI Infrastructure", Company: "Google Cloud" } }, ago(4));
+  status(d, "approved", "p_graeme", ago(3));
+
+  d = find("s_th2", "deck");
+  submit(d, "sp_holt", file("EXA7_whats_new_v3.pptx", 72_000_000, "application/vnd.openxmlformats-officedocument.presentationml.presentation"), ago(3));
+  status(d, "in_review", "p_selma", ago(2));
+
+  d = find("s_conv1", "deck");
+  submit(d, "sp_natarajan", file("Infinia_in_production.pptx", 31_000_000, "application/vnd.openxmlformats-officedocument.presentationml.presentation"), ago(6));
+  status(d, "approved_with_changes", "p_selma", ago(5), "Approved. We'll swap slide 2 to the current customer logo stack on our side.");
+
+  d = find("s_th3", "deck");
+  submit(d, "sp_osei", file("Feeding_the_GPUs.pptx", 55_000_000, "application/vnd.openxmlformats-officedocument.presentationml.presentation"), ago(4));
+  status(d, "changes_requested", "p_yvonne", ago(3), "Slides 6 to 9 are pasted images of a PDF. Please rebuild them as editable slides at 16:9 so the overlay sits correctly.");
+
+  // Radiant came back late: nothing in yet.
+
+  log.sort((a, b) => a.at.localeCompare(b.at));
+
+  return {
+    version: STATE_VERSION,
+    events: [ev],
+    activities,
+    participants,
+    sessions,
+    packages,
+    sponsorships,
+    deliverables,
+    log,
+    links: [],
+  };
+}
