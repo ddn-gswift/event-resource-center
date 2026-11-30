@@ -46,7 +46,7 @@ function Speakers() {
     <>
       <PageHeader
         title="Speakers"
-        description="Everyone speaking, by location. Click a speaker to see their sessions and what they owe us."
+        description="Everyone speaking, by location. Click a speaker to see their sessions and tasks."
         actions={
           <Button onClick={() => setAdding(true)}>
             <UserPlusIcon /> Add speaker

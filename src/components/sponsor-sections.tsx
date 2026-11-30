@@ -10,10 +10,10 @@ import { cn } from "@/lib/utils";
 import type { Sponsorship } from "@/lib/types";
 
 function TaskHeading({ audience }: { audience: "admin" | "sponsor" }) {
-  return <p className="text-muted-foreground mb-2 text-xs font-semibold tracking-wide uppercase">{audience === "sponsor" ? "What we need from you" : "What they owe us"}</p>;
+  return <p className="text-muted-foreground mb-2 text-xs font-semibold tracking-wide uppercase">{audience === "sponsor" ? "Your tasks" : "Tasks"}</p>;
 }
 
-/** One sponsor: brand files once, then each area with what's included and what we need, then POP if they asked for it. */
+/** One sponsor: brand files once, then each area with what's included and its tasks, then POP if they asked for it. */
 export function SponsorSections({ sponsorships, audience }: { sponsorships: Sponsorship[]; audience: "admin" | "sponsor" }) {
   const { state } = useStore();
   const ev = state.events[0];

@@ -43,8 +43,8 @@ export function PackageEditor({ open, onOpenChange, initial, kind }: { open: boo
           <DialogTitle>{initial ? `Edit ${initial.name}` : `New ${kind} package`}</DialogTitle>
           <DialogDescription>
             {kind === "sponsor"
-              ? "What the sponsor gets, and what they owe us. Sponsors already on this package get any new items. Removing an item leaves it in place for them."
-              : "What a speaker gets for this activity, and what they owe us. Existing sessions get any new items. Removing an item leaves it in place for them."}
+              ? "What the sponsor gets, and their tasks. Sponsors already on this package get any new tasks. Removing an item leaves it in place for them."
+              : "What a speaker gets for this activity, and their tasks. Existing sessions get any new tasks. Removing an item leaves it in place for them."}
           </DialogDescription>
         </DialogHeader>
         <PackageForm initial={initial} kind={kind} onDone={() => onOpenChange(false)} />
@@ -116,7 +116,7 @@ function PackageForm({ initial, kind, onDone }: { initial?: PackageTemplate; kin
       </div>
 
       <fieldset className="space-y-2">
-        <legend className="text-sm font-medium">{kind === "sponsor" ? "What the sponsor owes us" : "What each speaker owes us"}</legend>
+        <legend className="text-sm font-medium">{kind === "sponsor" ? "Sponsor tasks" : "Speaker tasks"}</legend>
         <div className="space-y-2">
           {items.map((it, i) => (
             <div key={i} className="space-y-2 rounded-md border p-3">

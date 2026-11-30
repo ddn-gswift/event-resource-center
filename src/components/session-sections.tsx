@@ -8,7 +8,7 @@ import { Badge } from "@/components/ui/badge";
 import { formatTime, isOverdue } from "@/lib/rules";
 import type { Session } from "@/lib/types";
 
-/** One session: when and where, what the speaker gets, then what they owe us. */
+/** One session: when and where, what the speaker gets, then their tasks. */
 export function SessionSection({
   session,
   audience,
@@ -63,7 +63,7 @@ export function SessionSection({
       </div>
       <Included items={pk?.particulars ?? []} />
       <div>
-        <p className="text-muted-foreground mb-2 text-xs font-semibold tracking-wide uppercase">{audience === "speaker" ? "What we need from you" : "What they owe us"}</p>
+        <p className="text-muted-foreground mb-2 text-xs font-semibold tracking-wide uppercase">{audience === "speaker" ? "Your tasks" : "Tasks"}</p>
         <ItemRows
           items={items}
           sublabel={(d) => (multi && d.participantId ? state.participants.find((p) => p.id === d.participantId)?.name : undefined)}

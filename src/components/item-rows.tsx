@@ -13,13 +13,14 @@ export function ItemRows({ items, sublabel }: { items: Deliverable[]; sublabel?:
         const sub = [sublabel?.(d), kit ? `${kit.filled} of ${kit.total} in` : undefined].filter(Boolean).join(" · ");
         return (
           <li key={d.id}>
-            <Link href={`/item/?id=${d.id}`} className="hover:bg-muted/50 flex flex-wrap items-center gap-x-4 gap-y-1 px-3 py-2">
-              <div className="min-w-0 flex-1">
+            {/* Fixed columns so every row's date starts in the same place. */}
+            <Link href={`/item/?id=${d.id}`} className="hover:bg-muted/50 grid items-center gap-x-4 gap-y-1 px-3 py-2 sm:grid-cols-[minmax(0,1fr)_15rem_11rem]">
+              <div className="min-w-0">
                 <span className="text-sm font-medium">{d.label}</span>
                 {sub && <span className="text-muted-foreground ml-2 text-xs">{sub}</span>}
               </div>
-              <DueText d={d} className="text-xs" />
-              <div className="flex w-44 justify-end">
+              <DueText d={d} className="text-left text-xs" />
+              <div className="flex sm:justify-end">
                 <StatusBadge d={d} />
               </div>
             </Link>

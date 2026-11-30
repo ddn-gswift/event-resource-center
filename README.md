@@ -17,7 +17,7 @@ Admins:
 ## Admin tabs
 
 - **Agenda.** Sessions, show hours, Convergence and After Dark by day, with their sponsors. Add or edit sessions here and export the CSV.
-- **Sponsors.** One card per sponsor. Each sponsor page shows each area with what's included and what we need, then brand files, then proof of performance if the sponsor asked for it.
+- **Sponsors.** One card per sponsor. Each sponsor page shows each area with what's included and its tasks, then brand files, then proof of performance if the sponsor asked for it.
 - **Speakers.** Grouped by location, sorted by time, with the speaker type. Each speaker has a page with their sessions.
 - **All items.** Every task in one list, for chasing.
 - **Admin.** The event (mark it wrapped to open POP), the directory, packages and the activity log.

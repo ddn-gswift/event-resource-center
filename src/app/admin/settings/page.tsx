@@ -215,7 +215,7 @@ function Packages() {
                         )}
                       </div>
                       <Included items={pk.particulars} />
-                      <p className="text-muted-foreground text-xs font-semibold tracking-wide uppercase">What they owe us</p>
+                      <p className="text-muted-foreground text-xs font-semibold tracking-wide uppercase">Tasks</p>
                       <ul className="text-sm">
                         {pk.deliverables.map((d) => (
                           <li key={d.label} className="flex justify-between gap-2 border-t py-1.5">
