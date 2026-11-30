@@ -13,7 +13,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { isDone, isOverdue, nextMove } from "@/lib/rules";
 
 function SponsorDetail() {
-  const { state, canSwitch, switchTo } = useStore();
+  const { state, canSwitch, switchTo, setRequiresPop } = useStore();
   const router = useRouter();
   const name = useSearchParams().get("s") ?? "";
   const g = sponsorGroups(state).find((x) => x.sponsor === name);
@@ -34,7 +34,7 @@ function SponsorDetail() {
       <div className="mt-2">
         <PageHeader
           title={g.sponsor}
-          description={`${done} of ${g.items.length} approved · ${overdue} overdue · ${ddn} waiting on DDN`}
+          description={`${done} of ${g.items.length} approved · ${overdue} overdue · ${ddn} with DDN`}
           actions={
             <Button variant="outline" onClick={() => setAdding(true)}>
               <PlusIcon /> Add area
@@ -42,6 +42,13 @@ function SponsorDetail() {
           }
         />
       </div>
+      <label className="mb-4 flex w-fit cursor-pointer items-start gap-3 rounded-lg border px-4 py-3">
+        <input type="checkbox" className="mt-1" checked={g.sponsorships.some((s) => s.requiresPop)} onChange={(e) => setRequiresPop(g.sponsor, e.target.checked)} />
+        <span className="text-sm">
+          <span className="font-medium">Requires proof of performance</span>
+          <span className="text-muted-foreground block">Adds a one-line POP request before the show, and a place to send photos and video after it.</span>
+        </span>
+      </label>
       <div className="mb-6 flex flex-wrap gap-x-6 gap-y-2 text-sm">
         {contacts.map((p) => (
           <span key={p.id}>

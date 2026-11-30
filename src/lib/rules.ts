@@ -46,7 +46,7 @@ export function dueLabel(due: string): string {
 
 export interface TypeInfo {
   label: string;
-  input: "file" | "file_or_link" | "form" | "proof" | "kit" | "pop_delivery";
+  input: "file" | "file_or_link" | "form" | "proof" | "kit" | "pop_delivery" | "demo_choice";
   /** Allowed extensions, lower case, no dot. */
   formats: string[];
   maxBytes: number;
@@ -63,22 +63,35 @@ export const TYPE_INFO: Record<DeliverableType, TypeInfo> = {
     input: "kit",
     formats: [],
     maxBytes: 0,
-    rules: "Logos in full color and knockout (white), plus brand guidelines, in one place. Each file is checked as it arrives.",
+    rules: "Full color logo, white logo and brand guidelines. Each file is checked when you upload it.",
   },
-  profile: { label: "Profile details", input: "form", formats: [], maxBytes: 0, rules: "Preferred name, title and company, as they should appear on screen and print." },
+  profile: {
+    label: "Speaker profile",
+    input: "kit",
+    formats: [],
+    maxBytes: 0,
+    rules: "Your name and title as they should appear on screen, plus a headshot and your company logos.",
+  },
+  demo_content: {
+    label: "Demo setup",
+    input: "demo_choice",
+    formats: ["pptx", "mp4", "mov"],
+    maxBytes: 4096 * MB,
+    rules: "Bring your own laptop, or send us a loop to play on the demo zone screen.",
+  },
   logo_full: {
     label: "Logo, full color",
     input: "file",
     formats: ["svg", "ai", "eps", "png"],
     maxBytes: 100 * MB,
-    rules: `SVG, AI or EPS preferred. PNG accepted at ${LOGO_PNG_MIN_LONG_EDGE}px or more on the longest edge, transparent background.`,
+    rules: `SVG, AI or EPS preferred. PNG works at ${LOGO_PNG_MIN_LONG_EDGE}px or more on the longest edge, with a transparent background.`,
   },
   logo_knockout: {
-    label: "Logo, knockout (white)",
+    label: "Logo, white",
     input: "file",
     formats: ["svg", "ai", "eps", "png"],
     maxBytes: 100 * MB,
-    rules: `All-white version for dark backgrounds. SVG, AI or EPS preferred. PNG accepted at ${LOGO_PNG_MIN_LONG_EDGE}px or more on the longest edge, transparent background.`,
+    rules: `All white, for dark backgrounds. SVG, AI or EPS preferred. PNG works at ${LOGO_PNG_MIN_LONG_EDGE}px or more on the longest edge, with a transparent background.`,
   },
   headshot: {
     label: "Headshot",
@@ -88,11 +101,11 @@ export const TYPE_INFO: Record<DeliverableType, TypeInfo> = {
     rules: `JPG or PNG, at least ${HEADSHOT_MIN} x ${HEADSHOT_MIN}px.`,
   },
   deck: {
-    label: "Deck",
+    label: "Presentation",
     input: "file",
     formats: ["pptx", "ppt"],
     maxBytes: 500 * MB,
-    rules: "PPTX or PPT only. No PDF, no HTML. Replaceable up to the due date.",
+    rules: "PowerPoint only (PPTX or PPT). You can replace it up to the due date.",
   },
   brand_guidelines: { label: "Brand guidelines", input: "file_or_link", formats: ["pdf"], maxBytes: 200 * MB, rules: "PDF, or a link." },
   video_loop: {
@@ -100,18 +113,18 @@ export const TYPE_INFO: Record<DeliverableType, TypeInfo> = {
     input: "file_or_link",
     formats: ["mp4", "mov"],
     maxBytes: 4096 * MB,
-    rules: "MP4 or MOV, 16:9, no audio. Large files by link (Suite, Box, Drive).",
+    rules: "MP4 or MOV, no audio. Send big files as a link (Suite, Box, Drive).",
   },
-  artwork: { label: "Artwork files", input: "file_or_link", formats: ["pdf", "ai", "eps", "psd", "tif", "tiff"], maxBytes: 2048 * MB, rules: "Print-ready PDF, AI, EPS, PSD or TIFF. Large files by link." },
-  proof: { label: "Proof approval", input: "proof", formats: ["pdf", "png", "jpg", "jpeg"], maxBytes: 200 * MB, rules: "DDN posts a proof. Approve it or request changes by the due date." },
+  artwork: { label: "Artwork files", input: "file_or_link", formats: ["pdf", "ai", "eps", "psd", "tif", "tiff"], maxBytes: 2048 * MB, rules: "Print-ready PDF, AI, EPS, PSD or TIFF. Send big files as a link." },
+  proof: { label: "Proof approval", input: "proof", formats: ["pdf", "png", "jpg", "jpeg"], maxBytes: 200 * MB, rules: "We post a proof here. Approve it or ask for changes by the due date." },
   pop_report: {
     label: "Proof of performance",
     input: "pop_delivery",
     formats: ["jpg", "jpeg", "png", "mp4", "mov", "pdf", "zip"],
     maxBytes: 4096 * MB,
-    rules: "Photos, video and reports from the show, posted by DDN after the event. Large sets by link (Suite, Box, Drive).",
+    rules: "Photos and video from the show, posted by DDN after the event.",
   },
-  pop_form: { label: "POP requirements", input: "form", formats: [], maxBytes: 0, rules: "What proof of performance you need, in your words. Feeds our POP shot list for show week." },
+  pop_form: { label: "POP request", input: "form", formats: [], maxBytes: 0, rules: "Tell us what you need to see after the show. We'll shoot it." },
 };
 
 /** Sponsor admins edit sponsor packages, speaker admins edit speaker packages. "All" admins edit both. */
@@ -121,21 +134,56 @@ export function canEditPackage(me: Participant | null, kind: PackageTemplate["ki
   return t === "all" || (t === "sponsors" && kind === "sponsor") || (t === "speakers" && kind === "speaker");
 }
 
-/** Asked once per sponsor, not once per area. */
-export const SPONSOR_LEVEL_TYPES: DeliverableType[] = ["brand_kit", "logo_full", "logo_knockout", "brand_guidelines"];
+/** Super admins (sponsors and speakers) can change event times and locations. */
+export function isSuperAdmin(me: Participant | null) {
+  return me?.role === "admin" && (me.adminType ?? "all") === "all";
+}
 
-/** Each brand kit slot is checked with the rules of the matching single-file type. */
+/** Asked once per sponsor, across all its areas. */
+export const SPONSOR_LEVEL_TYPES: DeliverableType[] = ["brand_kit", "logo_full", "logo_knockout", "brand_guidelines", "pop_form", "pop_report"];
+
+/** Each kit slot is checked with the rules of the matching single-file type. */
 export const KIT_SLOTS: Record<KitSlot, { label: string; checkAs: DeliverableType; allowLink: boolean }> = {
+  headshot: { label: "Headshot", checkAs: "headshot", allowLink: false },
   logo_full: { label: "Logo, full color", checkAs: "logo_full", allowLink: false },
-  logo_knockout: { label: "Logo, knockout (white)", checkAs: "logo_knockout", allowLink: false },
+  logo_knockout: { label: "Logo, white", checkAs: "logo_knockout", allowLink: false },
   guidelines: { label: "Brand guidelines", checkAs: "brand_guidelines", allowLink: true },
 };
 
-/** Latest submission per slot, for a brand kit item. */
-export function kitProgress(d: Deliverable) {
+/** Latest submission per slot, for kit items. A speaker profile also counts its details form. */
+export function kitProgress(d: Pick<Deliverable, "slots" | "submissions" | "type">) {
   const slots = d.slots ?? [];
   const latest = Object.fromEntries(slots.map((sl) => [sl, [...d.submissions].reverse().find((s) => s.slot === sl)])) as Record<KitSlot, Deliverable["submissions"][number] | undefined>;
-  return { slots, latest, filled: slots.filter((sl) => latest[sl]).length };
+  const hasDetails = d.submissions.some((s) => s.content.kind === "form");
+  const needsDetails = d.type === "profile";
+  return {
+    slots,
+    latest,
+    hasDetails,
+    total: slots.length + (needsDetails ? 1 : 0),
+    filled: slots.filter((sl) => latest[sl]).length + (needsDetails && hasDetails ? 1 : 0),
+  };
+}
+
+/** Latest setup choice on a demo zone item. */
+export function demoChoice(d: Pick<Deliverable, "submissions">): "laptop" | "loop" | null {
+  const f = [...d.submissions].reverse().find((s) => s.content.kind === "form");
+  const v = f?.content.kind === "form" ? f.content.fields.Setup : undefined;
+  return v === "Own laptop" ? "laptop" : v === "Loop" ? "loop" : null;
+}
+
+/** Has the participant sent everything this item asks for? Decides when it goes to review. */
+export function isComplete(d: Pick<Deliverable, "type" | "slots" | "submissions">) {
+  const own = d.submissions.filter((s) => !s.isProof);
+  if (d.slots?.length || d.type === "profile") {
+    const k = kitProgress(d);
+    return k.filled === k.total;
+  }
+  if (d.type === "demo_content") {
+    const c = demoChoice(d);
+    return c === "laptop" || (c === "loop" && own.some((s) => s.content.kind !== "form"));
+  }
+  return own.length > 0;
 }
 
 export const STATUS_LABEL: Record<Status, string> = {

@@ -8,6 +8,7 @@ import { deliverablesFor, ownerLabel, personName, useStore } from "@/lib/store";
 import { RequireRole } from "@/components/app-shell";
 import { DueText, StatusBadge } from "@/components/status";
 import { FileList } from "@/components/file-list";
+import { SpeakerGuidelinesButton, TaskGuidelines } from "@/components/included";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -19,6 +20,7 @@ import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import {
   checkFile,
   checkLink,
+  demoChoice,
   formatDate,
   formatDateTime,
   isDone,
@@ -139,65 +141,82 @@ function FileOrLink({ checkAs, formats, deliverableId, onAccepted, hasFile, allo
 }
 
 const PROFILE_FIELDS = ["Preferred name", "Title", "Company"];
-const POP_FIELDS = [
-  { key: "Proof of performance needed", hint: "In your words: what do you need to show your team after the show?", long: true },
-  { key: "Placements to capture", hint: "For example: logo on the demo panel, station staffed with visitors, loop running on the column.", long: true },
-  { key: "Booth staff names", hint: "Demo zone sponsors: who is staffing the station, and when.", long: true },
-  { key: "Who receives the POP report", hint: "Name and email.", long: false },
-];
 
-function FormInput({ d, viewer, onAccepted }: { d: Deliverable; viewer: Participant; onAccepted: Accept }) {
+/** Profile details, or the one-line POP request. */
+function FormInput({ d, viewer, onAccepted, compact }: { d: Deliverable; viewer: Participant; onAccepted: Accept; compact?: boolean }) {
   const last = [...d.submissions].reverse().find((s) => s.content.kind === "form");
   const prev = last?.content.kind === "form" ? last.content.fields : {};
-  const initial: Record<string, string> =
-    d.type === "profile"
-      ? { "Preferred name": prev["Preferred name"] ?? viewer.name, Title: prev.Title ?? viewer.title, Company: prev.Company ?? viewer.company }
-      : Object.fromEntries(POP_FIELDS.map((f) => [f.key, prev[f.key] ?? ""]));
-  const [fields, setFields] = React.useState(initial);
-  const defs = d.type === "profile" ? PROFILE_FIELDS.map((k) => ({ key: k, hint: "", long: false })) : POP_FIELDS;
+  const isProfile = d.type === "profile";
+  const [fields, setFields] = React.useState<Record<string, string>>(
+    isProfile ? { "Preferred name": prev["Preferred name"] ?? viewer.name, Title: prev.Title ?? viewer.title, Company: prev.Company ?? viewer.company } : { Request: prev.Request ?? "" }
+  );
+  const [saved, setSaved] = React.useState(false);
   return (
     <form
-      className="space-y-4"
+      className="space-y-3"
       onSubmit={(e) => {
         e.preventDefault();
         onAccepted({ kind: "form", fields });
+        setSaved(true);
+        setTimeout(() => setSaved(false), 2000);
       }}
     >
-      {defs.map((f) => (
-        <div key={f.key} className="space-y-1.5">
-          <Label htmlFor={f.key}>{f.key}</Label>
-          {f.long ? (
-            <Textarea id={f.key} value={fields[f.key]} onChange={(e) => setFields({ ...fields, [f.key]: e.target.value })} />
-          ) : (
-            <Input id={f.key} value={fields[f.key]} required={d.type === "profile"} onChange={(e) => setFields({ ...fields, [f.key]: e.target.value })} />
-          )}
-          {f.hint && <p className="text-muted-foreground text-xs">{f.hint}</p>}
+      {isProfile ? (
+        <div className={compact ? "grid gap-3 sm:grid-cols-3" : "space-y-3"}>
+          {PROFILE_FIELDS.map((k) => (
+            <div key={k} className="space-y-1.5">
+              <Label htmlFor={k}>{k}</Label>
+              <Input id={k} value={fields[k]} required onChange={(e) => setFields({ ...fields, [k]: e.target.value })} />
+            </div>
+          ))}
         </div>
-      ))}
-      <Button type="submit">{last ? "Update" : "Submit"}</Button>
+      ) : (
+        <div className="space-y-1.5">
+          <Label htmlFor="pop-request">What do you need to see after the show?</Label>
+          <Textarea id="pop-request" required value={fields.Request} onChange={(e) => setFields({ Request: e.target.value })} placeholder="For example: a wide shot of the station with visitors, and a close-up of the panel." />
+        </div>
+      )}
+      <Button type="submit" variant={last ? "outline" : "default"}>
+        {saved ? "Saved" : last ? "Save changes" : "Save"}
+      </Button>
     </form>
   );
 }
 
-
 // ---------- Blocks per item kind ----------
 
-/** Brand kit: logos and guidelines as one task, one slot each. */
-function KitBlock({ d, canSubmit, canDelete }: { d: Deliverable; canSubmit: boolean; canDelete: (s: Submission) => boolean }) {
+/** Kit items: several files as one task, one slot each. Speaker profiles add name and title on top. */
+function KitBlock({ d, me, canSubmit, canDelete }: { d: Deliverable; me: Participant; canSubmit: boolean; canDelete: (s: Submission) => boolean }) {
   const store = useStore();
-  const { slots, latest, filled } = kitProgress(d);
+  const { slots, latest, filled, total, hasDetails } = kitProgress(d);
+  const details = [...d.submissions].reverse().find((s) => s.content.kind === "form");
   return (
     <div className="space-y-5">
       <p className="text-muted-foreground text-sm">
-        {filled} of {slots.length} in.{" "}
+        {filled} of {total} in.{" "}
         {d.status === "changes_requested"
-          ? "DDN asked for changes. See the comments and upload a new version of that file."
+          ? "We asked for a change. See the comment above and upload a new version of that file."
           : isDone(d)
             ? "Approved."
-            : filled === slots.length
-              ? "With DDN for review."
-              : "It goes to review once every file is in."}
+            : filled === total
+              ? "We're reviewing it."
+              : "It comes to us for review once everything is in."}
       </p>
+      {d.type === "profile" && (
+        <div className="space-y-3 rounded-lg border p-4">
+          <div className="flex items-center justify-between gap-2">
+            <p className="font-medium">Name and title</p>
+            {hasDetails ? <CheckCircle2Icon className="size-4 text-emerald-600" /> : <span className="text-muted-foreground text-xs">Missing</span>}
+          </div>
+          {canSubmit ? (
+            <FormInput d={d} viewer={me} compact onAccepted={(c) => store.submit(d.id, c)} />
+          ) : details?.content.kind === "form" ? (
+            <p className="text-sm">{Object.values(details.content.fields).filter(Boolean).join(" · ")}</p>
+          ) : (
+            <p className="text-muted-foreground text-sm">Not filled in yet.</p>
+          )}
+        </div>
+      )}
       {slots.map((sl: KitSlot) => {
         const meta = KIT_SLOTS[sl];
         const subs = d.submissions.filter((x) => x.slot === sl);
@@ -221,6 +240,104 @@ function KitBlock({ d, canSubmit, canDelete }: { d: Deliverable; canSubmit: bool
           </div>
         );
       })}
+    </div>
+  );
+}
+
+/** Demo zone: bring your own laptop, or send a loop for our screen. */
+function DemoBlock({ d, canSubmit, canDelete }: { d: Deliverable; canSubmit: boolean; canDelete: (s: Submission) => boolean }) {
+  const store = useStore();
+  const current = demoChoice(d);
+  const lastForm = [...d.submissions].reverse().find((s) => s.content.kind === "form");
+  const prev = lastForm?.content.kind === "form" ? lastForm.content.fields : {};
+  const [choice, setChoice] = React.useState<"laptop" | "loop" | null>(current);
+  const [equipment, setEquipment] = React.useState(prev.Equipment ?? "");
+  const [staff, setStaff] = React.useState(prev.Staff ?? "");
+  const [saved, setSaved] = React.useState(false);
+  const files = d.submissions.filter((s) => !s.isProof && s.content.kind !== "form");
+
+  const save = () => {
+    store.submit(d.id, { kind: "form", fields: { Setup: choice === "laptop" ? "Own laptop" : "Loop", ...(choice === "laptop" ? { Equipment: equipment } : {}), Staff: staff } });
+    setSaved(true);
+    setTimeout(() => setSaved(false), 2000);
+  };
+
+  const options: { key: "laptop" | "loop"; title: string; body: string }[] = [
+    { key: "laptop", title: "We'll bring our own laptop", body: "Plug into the demo zone screen by HDMI and run your demo live." },
+    { key: "loop", title: "Play a loop", body: "Send us an MP4 or an auto-advancing PPTX and we'll run it on the screen." },
+  ];
+
+  if (!canSubmit) {
+    return (
+      <div className="space-y-3 text-sm">
+        <p>
+          <span className="text-muted-foreground">Setup: </span>
+          {current === "laptop" ? "Bringing their own laptop" : current === "loop" ? "Playing a loop" : "Not chosen yet"}
+        </p>
+        {prev.Equipment && (
+          <p>
+            <span className="text-muted-foreground">Equipment: </span>
+            {prev.Equipment}
+          </p>
+        )}
+        {prev.Staff && (
+          <p>
+            <span className="text-muted-foreground">Staffing the station: </span>
+            {prev.Staff}
+          </p>
+        )}
+        {files.length > 0 && <FileList subs={files} canDelete={canDelete} onDelete={(s) => store.deleteSubmission(d.id, s.id)} />}
+      </div>
+    );
+  }
+
+  return (
+    <div className="space-y-4">
+      <div className="grid gap-3 sm:grid-cols-2" role="radiogroup" aria-label="Demo setup">
+        {options.map((o) => (
+          <button
+            key={o.key}
+            type="button"
+            role="radio"
+            aria-checked={choice === o.key}
+            onClick={() => setChoice(o.key)}
+            className={`rounded-lg border p-4 text-left transition-colors ${choice === o.key ? "border-primary ring-primary/20 ring-2" : "hover:bg-muted/50"}`}
+          >
+            <p className="font-medium">{o.title}</p>
+            <p className="text-muted-foreground mt-1 text-sm">{o.body}</p>
+          </button>
+        ))}
+      </div>
+      {choice && (
+        <form
+          className="space-y-3"
+          onSubmit={(e) => {
+            e.preventDefault();
+            save();
+          }}
+        >
+          {choice === "laptop" && (
+            <div className="space-y-1.5">
+              <Label htmlFor="equipment">What are you bringing?</Label>
+              <Input id="equipment" value={equipment} onChange={(e) => setEquipment(e.target.value)} placeholder="For example: MacBook Pro with a USB-C to HDMI adapter" />
+            </div>
+          )}
+          <div className="space-y-1.5">
+            <Label htmlFor="staff">Who&apos;s staffing the station?</Label>
+            <Input id="staff" required value={staff} onChange={(e) => setStaff(e.target.value)} placeholder="Names, and which days if it changes" />
+          </div>
+          <Button type="submit" variant={current === choice ? "outline" : "default"}>
+            {saved ? "Saved" : current ? "Save changes" : "Save"}
+          </Button>
+        </form>
+      )}
+      {choice === "loop" && current === "loop" && (
+        <div className="space-y-2 border-t pt-4">
+          <p className="text-sm font-medium">Your loop</p>
+          <FileList subs={files} canDelete={canDelete} onDelete={(s) => store.deleteSubmission(d.id, s.id)} />
+          <FileOrLink checkAs="demo_content" formats={d.formats} deliverableId={d.id} hasFile={files.length > 0} onAccepted={(c, f) => store.submit(d.id, c, undefined, undefined, f)} />
+        </div>
+      )}
     </div>
   );
 }
@@ -350,11 +467,27 @@ function ItemView() {
   const canDelete = (s: Submission) => isAdmin || (s.by === me.id && !locked && !isDone(d) && !s.isProof);
   const submit: Accept = (c, f) => {
     store.submit(d.id, c, undefined, undefined, f);
-    setJustSent(c.kind === "form" ? "Saved. Thanks." : "Received. It's with DDN for review.");
+    setJustSent(c.kind === "form" ? "Saved." : "Got it. We'll review it and let you know.");
   };
 
   const title =
-    info.input === "proof" ? (isAdmin ? "Proof" : "Proof to approve") : info.input === "pop_delivery" ? "Files from the show" : info.input === "kit" ? "Files" : isAdmin ? "Submission" : nextMove(d) === "participant" ? "What to send" : "Your submission";
+    info.input === "proof"
+      ? isAdmin
+        ? "Proof"
+        : "Proof to approve"
+      : info.input === "pop_delivery"
+        ? "Files from the show"
+        : info.input === "demo_choice"
+          ? "How you'll run the demo"
+          : info.input === "kit"
+            ? d.type === "profile"
+              ? "Your details"
+              : "Files"
+            : isAdmin
+              ? "Submission"
+              : nextMove(d) === "participant"
+                ? "What to send"
+                : "What you sent";
 
   return (
     <div className="space-y-6">
@@ -420,7 +553,8 @@ function ItemView() {
                 </Alert>
               )}
 
-              {info.input === "kit" && <KitBlock d={d} canSubmit={canSubmit} canDelete={canDelete} />}
+              {info.input === "kit" && <KitBlock d={d} me={me} canSubmit={canSubmit} canDelete={canDelete} />}
+              {info.input === "demo_choice" && <DemoBlock d={d} canSubmit={canSubmit} canDelete={canDelete} />}
               {info.input === "proof" && <ProofBlock d={d} isAdmin={isAdmin} />}
               {info.input === "pop_delivery" && <PopBlock d={d} isAdmin={isAdmin} />}
 
@@ -442,17 +576,14 @@ function ItemView() {
             </CardContent>
           </Card>
 
-          {activity && !isAdmin && (
+          {(d.guidelines?.length || (session && activity?.guidelines.length)) && (
             <Card>
               <CardHeader>
-                <CardTitle className="text-base">{activity.name} guidelines</CardTitle>
+                <CardTitle className="text-base">Guidelines</CardTitle>
               </CardHeader>
-              <CardContent>
-                <ul className="text-muted-foreground list-disc space-y-1 pl-5 text-sm">
-                  {activity.guidelines.map((g) => (
-                    <li key={g}>{g}</li>
-                  ))}
-                </ul>
+              <CardContent className="space-y-4">
+                <TaskGuidelines items={d.guidelines} />
+                {session && activity && <SpeakerGuidelinesButton activity={activity} />}
               </CardContent>
             </Card>
           )}

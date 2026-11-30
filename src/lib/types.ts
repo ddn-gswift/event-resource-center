@@ -8,11 +8,12 @@ export type Role = "speaker" | "sponsor_contact" | "admin";
 /** Which side an admin runs. Decides which packages they can edit. */
 export type AdminType = "all" | "sponsors" | "speakers";
 
-/** Speaker groups, each with an owner who reviews their decks. */
+/** Speaker groups, each with an owner who reviews their presentations. */
 export type SpeakerGroup = "partner" | "ddn" | "customer";
 
 export type DeliverableType =
   | "brand_kit"
+  | "demo_content"
   | "profile"
   | "logo_full"
   | "logo_knockout"
@@ -26,7 +27,7 @@ export type DeliverableType =
   | "pop_report";
 
 /** Slots inside a brand kit item: logos and guidelines arrive together as one task. */
-export type KitSlot = "logo_full" | "logo_knockout" | "guidelines";
+export type KitSlot = "headshot" | "logo_full" | "logo_knockout" | "guidelines";
 
 export type Status =
   | "not_started"
@@ -53,6 +54,19 @@ export interface EventRecord {
   note?: string;
 }
 
+/** A time block on the agenda: show hours, a reception, a workshop. */
+export interface ScheduleBlock {
+  id?: string;
+  date: string;
+  start: string;
+  end: string;
+  label: string;
+  /** Overrides the activity's location for this block. */
+  place?: string;
+  /** Don't list the activity's sponsors on this block (the CAB isn't sponsored). */
+  noSponsors?: boolean;
+}
+
 export interface Activity {
   id: string;
   eventId: string;
@@ -60,9 +74,11 @@ export interface Activity {
   where: "Booth" | "Off floor";
   place: string;
   usedBy: string;
+  /** Speaker guidelines, shown in a popup with the downloads below. Sponsor guidance lives on each task. */
   guidelines: string[];
+  resources?: { label: string; href: string; kind: "pdf" | "pptx" | "png" }[];
   /** Time blocks for the agenda (show hours, receptions). Sessions add their own times. */
-  schedule?: { date: string; start: string; end: string; label: string; noSponsors?: boolean }[];
+  schedule?: ScheduleBlock[];
 }
 
 export interface Participant {
@@ -104,6 +120,8 @@ export interface PackageItem {
   externalOnly?: boolean;
   /** Brand kit items: which files it asks for. */
   slots?: KitSlot[];
+  /** Guidance for this task only, shown on the task. */
+  guidelines?: string[];
 }
 
 /** What a sponsor gets and owes, or what a speaker owes, for one activity. */
@@ -125,6 +143,8 @@ export interface Sponsorship {
   particulars: string[];
   contactIds: string[];
   onSiteContact?: string;
+  /** The sponsor wants proof of performance. Set per sponsor, stored on each of its sponsorships. */
+  requiresPop?: boolean;
 }
 
 export interface FileMeta {
@@ -183,6 +203,7 @@ export interface Deliverable {
   sponsorLevel?: boolean;
   /** Brand kit items: the files it asks for. */
   slots?: KitSlot[];
+  guidelines?: string[];
   submissions: Submission[];
   comments: Comment[];
 }

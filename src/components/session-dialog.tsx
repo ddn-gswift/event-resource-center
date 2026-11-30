@@ -12,7 +12,7 @@ import type { AppState, Session } from "@/lib/types";
 
 export function toCSV(state: AppState) {
   const esc = (v: string) => (/[",\n]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v);
-  const header = ["Date", "Start", "End", "Activity", "Place", "Session", "Speakers", "Companies", "Deck status", "Deck file or link", "Deck submitted"];
+  const header = ["Date", "Start", "End", "Activity", "Place", "Session", "Speakers", "Companies", "Presentation status", "Presentation file or link", "Presentation submitted"];
   const rows = [...state.sessions]
     .sort((a, b) => (a.date + a.start).localeCompare(b.date + b.start))
     .map((s) => {

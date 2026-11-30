@@ -23,8 +23,13 @@ export const DEADLINE_LABEL: Record<DeadlineKey, string> = {
   pop_delivery: "POP delivery (after show)",
 };
 
-const SPONSOR_TYPES: DeliverableType[] = ["brand_kit", "video_loop", "artwork", "proof", "pop_form", "pop_report", "brand_guidelines", "logo_full", "logo_knockout"];
-const SPEAKER_TYPES: DeliverableType[] = ["profile", "headshot", "brand_kit", "deck", "logo_full", "logo_knockout"];
+const SPONSOR_TYPES: DeliverableType[] = ["brand_kit", "demo_content", "video_loop", "artwork", "proof", "brand_guidelines", "logo_full", "logo_knockout"];
+const SPEAKER_TYPES: DeliverableType[] = ["profile", "deck", "brand_kit", "headshot", "logo_full", "logo_knockout"];
+const DEFAULT_SLOTS: Partial<Record<DeliverableType, KitSlot[]>> = {
+  brand_kit: ["logo_full", "logo_knockout", "guidelines"],
+  profile: ["headshot", "logo_full", "logo_knockout"],
+};
+const hasSlots = (t: DeliverableType) => t === "brand_kit" || t === "profile";
 
 function defaultItem(kind: PackageTemplate["kind"]): PackageItem {
   return kind === "sponsor" ? { type: "video_loop", label: "", deadline: "digital" } : { type: "deck", label: "", deadline: "deck", per: "session" };
@@ -38,8 +43,8 @@ export function PackageEditor({ open, onOpenChange, initial, kind }: { open: boo
           <DialogTitle>{initial ? `Edit ${initial.name}` : `New ${kind} package`}</DialogTitle>
           <DialogDescription>
             {kind === "sponsor"
-              ? "What the sponsor gets (particulars) and what they owe us. New items are added to sponsors already on this package. Removing an item doesn't delete it from existing sponsors."
-              : "What each speaker owes for this activity. New items are added to existing sessions. Removing an item doesn't delete it from existing speakers."}
+              ? "What the sponsor gets, and what they owe us. Sponsors already on this package get any new items. Removing an item leaves it in place for them."
+              : "What a speaker gets for this activity, and what they owe us. Existing sessions get any new items. Removing an item leaves it in place for them."}
           </DialogDescription>
         </DialogHeader>
         <PackageForm initial={initial} kind={kind} onDone={() => onOpenChange(false)} />
@@ -79,7 +84,8 @@ function PackageForm({ initial, kind, onDone }: { initial?: PackageTemplate; kin
             .map((it) => ({
               ...it,
               label: it.label.trim(),
-              slots: it.type === "brand_kit" ? (it.slots?.length ? it.slots : ["logo_full", "logo_knockout"]) : undefined,
+              slots: hasSlots(it.type) ? (it.slots?.length ? it.slots : DEFAULT_SLOTS[it.type]) : undefined,
+              guidelines: it.guidelines?.map((g) => g.trim()).filter(Boolean).length ? it.guidelines.map((g) => g.trim()).filter(Boolean) : undefined,
               formats: it.formats?.filter(Boolean).length ? it.formats.filter(Boolean) : undefined,
             })),
         });
@@ -105,12 +111,12 @@ function PackageForm({ initial, kind, onDone }: { initial?: PackageTemplate; kin
       </div>
 
       <div className="space-y-1.5">
-        <Label htmlFor="pk-particulars">{kind === "sponsor" ? "Particulars: what they get, one per line" : "Notes for speakers, one per line"}</Label>
+        <Label htmlFor="pk-particulars">What&apos;s included, one per line</Label>
         <Textarea id="pk-particulars" rows={4} value={particulars} onChange={(e) => setParticulars(e.target.value)} />
       </div>
 
       <fieldset className="space-y-2">
-        <legend className="text-sm font-medium">{kind === "sponsor" ? "What the sponsor owes" : "What each speaker owes"}</legend>
+        <legend className="text-sm font-medium">{kind === "sponsor" ? "What the sponsor owes us" : "What each speaker owes us"}</legend>
         <div className="space-y-2">
           {items.map((it, i) => (
             <div key={i} className="space-y-2 rounded-md border p-3">
@@ -135,14 +141,14 @@ function PackageForm({ initial, kind, onDone }: { initial?: PackageTemplate; kin
                 </Button>
               </div>
               <div className="text-muted-foreground flex flex-wrap items-center gap-x-4 gap-y-1 text-xs">
-                {it.type === "brand_kit" &&
+                {hasSlots(it.type) &&
                   (Object.keys(KIT_SLOTS) as KitSlot[]).map((sl) => (
                     <label key={sl} className="flex items-center gap-1.5">
                       <input
                         type="checkbox"
-                        checked={(it.slots ?? ["logo_full", "logo_knockout"]).includes(sl)}
+                        checked={(it.slots ?? DEFAULT_SLOTS[it.type] ?? []).includes(sl)}
                         onChange={(e) => {
-                          const cur = it.slots ?? ["logo_full", "logo_knockout"];
+                          const cur = it.slots ?? DEFAULT_SLOTS[it.type] ?? [];
                           setItem(i, { slots: e.target.checked ? [...cur, sl] : cur.filter((x) => x !== sl) });
                         }}
                       />
@@ -161,7 +167,7 @@ function PackageForm({ initial, kind, onDone }: { initial?: PackageTemplate; kin
                     </label>
                   </>
                 )}
-                {TYPE_INFO[it.type].formats.length > 0 && it.type !== "brand_kit" && (
+                {TYPE_INFO[it.type].formats.length > 0 && !hasSlots(it.type) && (
                   <label className="flex items-center gap-1.5">
                     Formats
                     <Input
@@ -173,6 +179,14 @@ function PackageForm({ initial, kind, onDone }: { initial?: PackageTemplate; kin
                   </label>
                 )}
               </div>
+              <Textarea
+                aria-label="Guidelines for this task"
+                rows={2}
+                className="text-xs"
+                placeholder="Guidelines for this task, one per line. Shown on the task."
+                value={(it.guidelines ?? []).join("\n")}
+                onChange={(e) => setItem(i, { guidelines: e.target.value.split("\n") })}
+              />
             </div>
           ))}
         </div>

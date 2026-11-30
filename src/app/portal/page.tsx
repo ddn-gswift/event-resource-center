@@ -61,7 +61,7 @@ function Portal() {
           <CardHeader>
             <CardTitle className="text-xl">{g.sponsor}</CardTitle>
             <CardDescription>
-              Everything {g.sponsor} bought, by area, and what we need for each. Shared with {g.contactIds.map((id) => state.participants.find((p) => p.id === id)?.name).join(", ")}.
+              What you&apos;ve booked and what we need from you for each area. {g.contactIds.length > 1 ? `${g.contactIds.map((id) => state.participants.find((p) => p.id === id)?.name).join(" and ")} both see this page.` : ""}
             </CardDescription>
           </CardHeader>
           <CardContent>

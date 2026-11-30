@@ -30,7 +30,7 @@ function SpeakerDetail() {
       <div className="mt-2">
         <PageHeader
           title={p.name}
-          description={`${p.title}, ${p.company} · ${items.filter(isDone).length} of ${items.length} approved · ${items.filter((d) => isOverdue(d)).length} overdue · ${items.filter((d) => nextMove(d) === "ddn").length} waiting on DDN`}
+          description={`${p.title}, ${p.company} · ${items.filter(isDone).length} of ${items.length} approved · ${items.filter((d) => isOverdue(d)).length} overdue · ${items.filter((d) => nextMove(d) === "ddn").length} with DDN`}
           actions={
             canSwitch && (
               <Button
@@ -48,7 +48,7 @@ function SpeakerDetail() {
       </div>
       <div className="mb-6 flex flex-wrap gap-x-6 gap-y-1 text-sm">
         <span>{p.email}</span>
-        {p.group && <span className="text-muted-foreground">{GROUP_LABEL[p.group].replace(/ \(.*\)/, "")} speaker{owner && `, owned by ${personName(state, owner.id)}`}</span>}
+        {p.group && <span className="text-muted-foreground">{GROUP_LABEL[p.group]}{owner && `, owned by ${personName(state, owner.id)}`}</span>}
       </div>
       {sessions.length === 0 ? (
         <p className="text-muted-foreground text-sm">

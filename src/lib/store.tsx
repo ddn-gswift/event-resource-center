@@ -2,10 +2,10 @@
 
 import * as React from "react";
 import { buildSeed, STATE_VERSION } from "./seed";
-import { canEditPackage, KIT_SLOTS, today } from "./rules";
+import { canEditPackage, isComplete, isSuperAdmin, KIT_SLOTS, today } from "./rules";
 import { clearFiles, deleteFile, putFile } from "./files";
-import { itemsAddedByPackage, sessionItems, sponsorshipItems } from "./generate";
-import type { AppState, Deliverable, KitSlot, PackageTemplate, Participant, Session, Sponsorship, Status, SubmissionContent } from "./types";
+import { itemsAddedByPackage, POP_ITEMS, sessionItems, sponsorshipItems } from "./generate";
+import type { Activity, AppState, Deliverable, EventRecord, KitSlot, PackageTemplate, Participant, ScheduleBlock, Session, Sponsorship, Status, SubmissionContent } from "./types";
 
 // Mock backend. Everything lives in this browser's localStorage. Each action
 // here maps to one future Supabase call (insert, update, storage upload,
@@ -38,12 +38,18 @@ interface Store {
 
   addSession: (s: Omit<Session, "id" | "eventId">) => void;
   updateSession: (id: string, patch: Partial<Session>) => void;
-  addSponsorship: (input: { sponsor: string; packageId: string; contactIds: string[]; extra?: string }) => void;
+  addSponsorship: (input: { sponsor: string; packageId: string; contactIds: string[]; extra?: string; requiresPop?: boolean }) => void;
+  setRequiresPop: (sponsor: string, on: boolean) => void;
 
   submit: (deliverableId: string, content: SubmissionContent, note?: string, slot?: KitSlot, file?: File) => void;
   deleteSubmission: (deliverableId: string, submissionId: string) => void;
   savePackage: (pk: PackageTemplate) => void;
   setWrapped: (wrapped: boolean) => void;
+  /** Super admin only: event details, activity locations, agenda blocks. */
+  updateEvent: (patch: Partial<Pick<EventRecord, "name" | "venue" | "startDate" | "endDate" | "timezoneLabel">>) => void;
+  updateActivity: (id: string, patch: Partial<Pick<Activity, "name" | "place">>) => void;
+  saveBlock: (activityIds: string[], block: ScheduleBlock, previous?: ScheduleBlock) => void;
+  deleteBlock: (activityIds: string[], block: ScheduleBlock) => void;
   deliverPop: (deliverableId: string) => void;
   postProof: (deliverableId: string, content: SubmissionContent, note?: string, file?: File) => void;
   setStatus: (deliverableId: string, status: Status, comment?: string) => void;
@@ -208,13 +214,31 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         return logEntry({ ...s, sessions: s.sessions.map((x) => (x.id === id ? { ...x, ...patch } : x)) }, `Changed session "${before?.title}"`, undefined, changes);
       });
     },
-    addSponsorship({ sponsor, packageId, contactIds, extra }) {
+    addSponsorship({ sponsor, packageId, contactIds, extra, requiresPop }) {
       update((s) => {
         const pk = s.packages.find((p) => p.id === packageId)!;
+        // A sponsor's POP tag covers all its areas, so a new area follows the existing one.
+        const existing = s.sponsorships.find((x) => x.sponsor === sponsor);
+        const pop = existing ? !!existing.requiresPop : !!requiresPop;
         // Particulars here are only what's specific to this sponsor. The package's own show above them.
-        const sh: Sponsorship = { id: uid("sh"), eventId: s.events[0].id, activityId: pk.activityId, packageId, sponsor, particulars: extra ? [extra] : [], contactIds };
+        const sh: Sponsorship = { id: uid("sh"), eventId: s.events[0].id, activityId: pk.activityId, packageId, sponsor, particulars: extra ? [extra] : [], contactIds, requiresPop: pop };
         const items = sponsorshipItems({ ...s, sponsorships: [...s.sponsorships, sh] }, sh, () => uid("d"));
         return logEntry({ ...s, sponsorships: [...s.sponsorships, sh], deliverables: [...s.deliverables, ...items] }, `Added sponsorship: ${sponsor}, ${pk.name}`);
+      });
+    },
+    setRequiresPop(sponsor, on) {
+      update((s) => {
+        const mine = s.sponsorships.filter((x) => x.sponsor === sponsor);
+        const ids = new Set(mine.map((x) => x.id));
+        const sponsorships = s.sponsorships.map((x) => (ids.has(x.id) ? { ...x, requiresPop: on } : x));
+        let deliverables = s.deliverables;
+        if (on && mine[0]) {
+          deliverables = [...deliverables, ...sponsorshipItems({ ...s, sponsorships }, { ...mine[0], requiresPop: on }, () => uid("d"), POP_ITEMS)];
+        } else {
+          // Remove POP items nobody has touched. Anything with files or comments stays.
+          deliverables = deliverables.filter((d) => !(ids.has(d.ownerId) && (d.type === "pop_form" || d.type === "pop_report") && d.submissions.length === 0 && d.comments.length === 0));
+        }
+        return logEntry({ ...s, sponsorships, deliverables }, `${on ? "Tagged" : "Untagged"} ${sponsor} as requiring POP`);
       });
     },
     savePackage(pk) {
@@ -233,6 +257,50 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         );
       });
     },
+    updateEvent(patch) {
+      if (!isSuperAdmin(me)) return;
+      update((s) => logEntry({ ...s, events: s.events.map((e, i) => (i === 0 ? { ...e, ...patch } : e)) }, "Changed event details", undefined, Object.values(patch).join(", ")));
+    },
+    updateActivity(id, patch) {
+      if (!isSuperAdmin(me)) return;
+      update((s) => {
+        const before = s.activities.find((a) => a.id === id);
+        return logEntry({ ...s, activities: s.activities.map((a) => (a.id === id ? { ...a, ...patch } : a)) }, `Changed ${before?.name}`, undefined, Object.values(patch).join(", "));
+      });
+    },
+    saveBlock(activityIds, block, previous) {
+      if (!isSuperAdmin(me)) return;
+      const same = (b: ScheduleBlock, p: ScheduleBlock) => b.date === p.date && b.start === p.start && b.end === p.end && b.label === p.label;
+      update((s) =>
+        logEntry(
+          {
+            ...s,
+            activities: s.activities.map((a) => {
+              if (!activityIds.includes(a.id)) return a;
+              const rest = (a.schedule ?? []).filter((b) => !(previous && same(b, previous)));
+              return { ...a, schedule: [...rest, block] };
+            }),
+          },
+          previous ? `Changed agenda block "${previous.label}"` : `Added agenda block "${block.label}"`,
+          undefined,
+          `${block.date} ${block.start} to ${block.end}${block.place ? `, ${block.place}` : ""}`
+        )
+      );
+    },
+    deleteBlock(activityIds, block) {
+      if (!isSuperAdmin(me)) return;
+      update((s) =>
+        logEntry(
+          {
+            ...s,
+            activities: s.activities.map((a) =>
+              activityIds.includes(a.id) ? { ...a, schedule: (a.schedule ?? []).filter((b) => !(b.date === block.date && b.start === block.start && b.end === block.end && b.label === block.label)) } : a
+            ),
+          },
+          `Removed agenda block "${block.label}"`
+        )
+      );
+    },
     setWrapped(wrapped) {
       update((s) => logEntry({ ...s, events: s.events.map((e, i) => (i === 0 ? { ...e, wrapped } : e)) }, wrapped ? "Marked the event wrapped. POP delivery open." : "Reopened the event. POP delivery locked."));
     },
@@ -247,12 +315,12 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         const d = s.deliverables.find((x) => x.id === id)!;
         const replacing = d.submissions.some((x) => !x.isProof && x.slot === slot);
         const submissions = [...d.submissions, { id: subId, at: now(), by: me!.id, content, note, slot }];
-        let status: Status = "submitted";
-        if (d.type === "pop_report") status = d.status; // staged by DDN, sent separately
-        else if (d.slots?.length) {
-          // A brand kit goes to review once every slot has a file.
-          const filled = d.slots.every((sl) => submissions.some((x) => x.slot === sl));
-          status = filled ? "submitted" : d.status === "changes_requested" ? "changes_requested" : d.status;
+        let status: Status = d.status;
+        // Goes to review once everything the item asks for is in. POP files are sent separately.
+        if (d.type !== "pop_report") {
+          if (isComplete({ ...d, submissions })) status = "submitted";
+          // Changed but not finished (a new demo setup still needs its loop): back to not started.
+          else if (status !== "changes_requested") status = "not_started";
         }
         const next = patchDeliverable(s, id, (x) => ({ ...x, status, submissions }));
         const what = slot ? KIT_SLOTS[slot].label : undefined;
@@ -270,11 +338,8 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         if (gone?.isProof) {
           if (!submissions.some((x) => x.isProof)) status = "not_started";
         } else if (d.type !== "pop_report") {
-          const own = submissions.filter((x) => !x.isProof);
-          const complete = d.slots?.length ? d.slots.every((sl) => own.some((x) => x.slot === sl)) : own.length > 0;
-          // Nothing left to review: back to not started (or still changes requested).
-          if (!complete && (status === "submitted" || status === "in_review")) status = "not_started";
-          if (own.length === 0 && status !== "changes_requested") status = "not_started";
+          // Something is missing again: back to not started, unless changes were already requested.
+          if (!isComplete({ ...d, submissions }) && status !== "changes_requested") status = "not_started";
         }
         const name = gone?.content.kind === "file" ? gone.content.name : gone?.content.kind === "link" ? gone.content.url : undefined;
         return logEntry(patchDeliverable(s, id, (x) => ({ ...x, submissions, status })), "Deleted file", id, name);
@@ -364,7 +429,7 @@ export function ownerLabel(state: AppState, d: Deliverable): { who: string; what
     return { who: person ? `${person.name}, ${person.company}` : "Unassigned", what: s?.title ?? "", activity: act?.name ?? "" };
   }
   const sh = state.sponsorships.find((x) => x.id === d.ownerId);
-  if (d.sponsorLevel) return { who: sh?.sponsor ?? "", what: "Used for every area", activity: "Brand files" };
+  if (d.sponsorLevel) return { who: sh?.sponsor ?? "", what: d.label, activity: "All areas" };
   const act = state.activities.find((a) => a.id === sh?.activityId);
   const pk = state.packages.find((p) => p.id === sh?.packageId);
   return { who: sh?.sponsor ?? "", what: pk?.name ?? "", activity: act?.name ?? "" };

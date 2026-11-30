@@ -55,8 +55,8 @@ function Board() {
   const chips: { key: Quick; label: string }[] = [
     { key: "all", label: "All" },
     { key: "overdue", label: "Overdue" },
-    { key: "ddn", label: "Waiting on DDN" },
-    { key: "participant", label: "Waiting on participant" },
+    { key: "ddn", label: "With DDN" },
+    { key: "participant", label: "Waiting on them" },
     { key: "mine", label: "My reviews" },
   ];
 

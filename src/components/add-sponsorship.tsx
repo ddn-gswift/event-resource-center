@@ -17,6 +17,8 @@ export function AddSponsorship({ open, onOpenChange, sponsorName = "" }: { open:
   const [packageId, setPackageId] = React.useState(state.packages[0]?.id ?? "");
   const [contactIds, setContactIds] = React.useState<string[]>([]);
   const [extra, setExtra] = React.useState("");
+  const [pop, setPop] = React.useState(false);
+  const existing = state.sponsorships.find((s) => s.sponsor.toLowerCase() === sponsor.trim().toLowerCase());
   const pk = state.packages.find((p) => p.id === packageId);
   const contacts = state.participants.filter((p) => p.role === "sponsor_contact");
 
@@ -25,13 +27,13 @@ export function AddSponsorship({ open, onOpenChange, sponsorName = "" }: { open:
       <DialogContent>
         <DialogHeader>
           <DialogTitle>Add a sold sponsorship</DialogTitle>
-          <DialogDescription>The package creates the deliverables and due dates. Contacts get one shared page.</DialogDescription>
+          <DialogDescription>The package sets what they get, what they owe and the due dates. Every contact sees the same page.</DialogDescription>
         </DialogHeader>
         <form
           className="space-y-3"
           onSubmit={(e) => {
             e.preventDefault();
-            store.addSponsorship({ sponsor: sponsor.trim(), packageId, contactIds, extra: extra.trim() || undefined });
+            store.addSponsorship({ sponsor: existing?.sponsor ?? sponsor.trim(), packageId, contactIds, extra: extra.trim() || undefined, requiresPop: pop });
             setSponsor("");
             setContactIds([]);
             setExtra("");
@@ -84,6 +86,16 @@ export function AddSponsorship({ open, onOpenChange, sponsorName = "" }: { open:
             <Label htmlFor="extra">Extra particulars (optional)</Label>
             <Textarea id="extra" value={extra} onChange={(e) => setExtra(e.target.value)} placeholder="For example: Floor 2, Deco Supper Club." />
           </div>
+          {existing ? (
+            <p className="text-muted-foreground text-xs">
+              {existing.sponsor} already {existing.requiresPop ? "requires" : "doesn't require"} proof of performance. This area follows that.
+            </p>
+          ) : (
+            <label className="flex items-center gap-2 text-sm">
+              <input type="checkbox" checked={pop} onChange={(e) => setPop(e.target.checked)} />
+              Requires proof of performance
+            </label>
+          )}
           <DialogFooter>
             <Button type="submit" disabled={!sponsor.trim() || contactIds.length === 0}>
               Add sponsorship

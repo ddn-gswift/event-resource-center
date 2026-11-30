@@ -11,13 +11,16 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
 import { NativeSelect } from "@/components/ui/native-select";
-import { formatDate, formatTime, isOverdue } from "@/lib/rules";
-import type { Session } from "@/lib/types";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { formatDate, formatTime, isOverdue, isSuperAdmin } from "@/lib/rules";
+import type { ScheduleBlock, Session } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
 type Entry =
   | { kind: "session"; date: string; start: string; end: string; session: Session }
-  | { kind: "block"; date: string; start: string; end: string; label: string; activityIds: string[]; noSponsors?: boolean };
+  | { kind: "block"; date: string; start: string; end: string; label: string; activityIds: string[]; noSponsors?: boolean; place?: string };
 
 function Agenda() {
   const store = useStore();
@@ -26,6 +29,8 @@ function Agenda() {
   const [activity, setActivity] = React.useState("all");
   const [editing, setEditing] = React.useState<Session | null>(null);
   const [adding, setAdding] = React.useState(false);
+  const [block, setBlock] = React.useState<{ ids: string[]; b?: ScheduleBlock } | null>(null);
+  const superAdmin = isSuperAdmin(store.me);
 
   const show = (activityId: string) => activity === "all" || activity === activityId;
 
@@ -35,7 +40,7 @@ function Agenda() {
   for (const a of state.activities) {
     if (!show(a.id)) continue;
     for (const b of a.schedule ?? []) {
-      const same = entries.find((e) => e.kind === "block" && e.date === b.date && e.start === b.start && e.end === b.end && e.label === b.label);
+      const same = entries.find((e) => e.kind === "block" && e.date === b.date && e.start === b.start && e.end === b.end && e.label === b.label && e.place === b.place);
       if (same && same.kind === "block") same.activityIds.push(a.id);
       else entries.push({ kind: "block", ...b, activityIds: [a.id] });
     }
@@ -59,12 +64,17 @@ function Agenda() {
     <>
       <PageHeader
         title="Agenda"
-        description={`Everything on the show, in time order: sessions, show hours and sponsored areas. Times are ${ev.timezoneLabel}. Edit a session on the fly; every change is logged.`}
+        description={`Sessions, show hours and sponsored areas by day. Times are ${ev.timezoneLabel}. Session changes go in the activity log.`}
         actions={
           <>
             <Button variant="outline" onClick={() => download(`${ev.name.replace(/\W+/g, "_")}_sessions.csv`, toCSV(state))}>
               <DownloadIcon /> Export CSV
             </Button>
+            {superAdmin && (
+              <Button variant="outline" onClick={() => setBlock({ ids: [] })}>
+                <PlusIcon /> Add time block
+              </Button>
+            )}
             <Button onClick={() => setAdding(true)}>
               <PlusIcon /> Add session
             </Button>
@@ -96,7 +106,13 @@ function Agenda() {
                         <span className="font-medium">{formatTime(e.start)}</span>
                         <span className="text-muted-foreground"> to {formatTime(e.end)}</span>
                       </div>
-                      {e.kind === "session" ? <SessionEntry s={e.session} onEdit={() => setEditing(e.session)} /> : <BlockEntry label={e.label} activityIds={e.activityIds} noSponsors={e.noSponsors} />}
+                      {e.kind === "session" ? <SessionEntry s={e.session} onEdit={() => setEditing(e.session)} /> : <BlockEntry
+                          label={e.label}
+                          activityIds={e.activityIds}
+                          noSponsors={e.noSponsors}
+                          place={e.place}
+                          onEdit={superAdmin ? () => setBlock({ ids: e.activityIds, b: { date: e.date, start: e.start, end: e.end, label: e.label, place: e.place, noSponsors: e.noSponsors } }) : undefined}
+                        />}
                     </li>
                   ))}
               </ol>
@@ -113,6 +129,7 @@ function Agenda() {
         initial={editInitial}
         onSave={(d) => editing && store.updateSession(editing.id, d)}
       />
+      {block && <BlockDialog key={JSON.stringify(block)} ids={block.ids} initial={block.b} onClose={() => setBlock(null)} />}
       <SessionDialog title="Add session" open={adding} onOpenChange={setAdding} initial={blank} onSave={(d) => store.addSession(d)} />
     </>
   );
@@ -150,7 +167,7 @@ function SessionEntry({ s, onEdit }: { s: Session; onEdit: () => void }) {
         {overdue > 0 && <Badge variant="destructive">{overdue} overdue</Badge>}
         {deck && (
           <Link href={`/item/?id=${deck.id}`} className="flex items-center gap-1.5 text-xs">
-            <span className="text-muted-foreground">Deck</span>
+            <span className="text-muted-foreground">Presentation</span>
             <StatusBadge d={deck} />
           </Link>
         )}
@@ -162,12 +179,17 @@ function SessionEntry({ s, onEdit }: { s: Session; onEdit: () => void }) {
   );
 }
 
-function BlockEntry({ label, activityIds, noSponsors }: { label: string; activityIds: string[]; noSponsors?: boolean }) {
+function BlockEntry({ label, activityIds, noSponsors, place, onEdit }: { label: string; activityIds: string[]; noSponsors?: boolean; place?: string; onEdit?: () => void }) {
   const { state } = useStore();
   const acts = activityIds.map((id) => state.activities.find((a) => a.id === id)!);
-  const places = [...new Set(acts.map((a) => a.place.split(",")[0]))];
+  const places = place ? [place] : [...new Set(acts.map((a) => a.place.split(",")[0]))];
   return (
-    <div className="space-y-1.5">
+    <div className="relative space-y-1.5 pr-14">
+      {onEdit && (
+        <Button variant="ghost" size="sm" className="absolute top-0 right-0" onClick={onEdit}>
+          Edit
+        </Button>
+      )}
       <p className="font-medium">{label}</p>
       <p className="text-muted-foreground text-sm">{places.join(" · ")}</p>
       <div className="flex flex-wrap gap-x-4 gap-y-1 text-sm">
@@ -192,6 +214,95 @@ function BlockEntry({ label, activityIds, noSponsors }: { label: string; activit
         })}
       </div>
     </div>
+  );
+}
+
+/** Super admin: change a time block's label, time or location, or add one. */
+function BlockDialog({ ids, initial, onClose }: { ids: string[]; initial?: ScheduleBlock; onClose: () => void }) {
+  const { state, saveBlock, deleteBlock } = useStore();
+  const ev = state.events[0];
+  const [b, setB] = React.useState<ScheduleBlock>(initial ?? { date: ev.startDate, start: "09:00", end: "10:00", label: "" });
+  const [activityIds, setActivityIds] = React.useState<string[]>(ids);
+  const [sponsors, setSponsors] = React.useState(!initial?.noSponsors);
+  const set = <K extends keyof ScheduleBlock>(k: K, v: ScheduleBlock[K]) => setB((x) => ({ ...x, [k]: v }));
+  const defaultPlace = state.activities.find((a) => a.id === activityIds[0])?.place;
+  return (
+    <Dialog open onOpenChange={(v) => !v && onClose()}>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>{initial ? "Edit time block" : "Add time block"}</DialogTitle>
+          <DialogDescription>Show hours, receptions, workshops. Speaker sessions are edited on their own row.</DialogDescription>
+        </DialogHeader>
+        <form
+          className="space-y-3"
+          onSubmit={(e) => {
+            e.preventDefault();
+            saveBlock(activityIds, { ...b, label: b.label.trim(), place: b.place?.trim() || undefined, noSponsors: !sponsors || undefined }, initial);
+            onClose();
+          }}
+        >
+          <div className="space-y-1.5">
+            <Label htmlFor="b-label">Name</Label>
+            <Input id="b-label" required value={b.label} onChange={(e) => set("label", e.target.value)} placeholder="For example: Customer Workshop and CAB" />
+          </div>
+          <div className="grid grid-cols-3 gap-2">
+            <div className="space-y-1.5">
+              <Label htmlFor="b-date">Date</Label>
+              <Input id="b-date" type="date" required value={b.date} onChange={(e) => set("date", e.target.value)} />
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="b-start">Start</Label>
+              <Input id="b-start" type="time" required value={b.start} onChange={(e) => set("start", e.target.value)} />
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="b-end">End</Label>
+              <Input id="b-end" type="time" required value={b.end} onChange={(e) => set("end", e.target.value)} />
+            </div>
+          </div>
+          <div className="space-y-1.5">
+            <Label htmlFor="b-place">Location</Label>
+            <Input id="b-place" value={b.place ?? ""} onChange={(e) => set("place", e.target.value)} placeholder={defaultPlace ?? "Location"} />
+          </div>
+          <fieldset className="space-y-1.5">
+            <legend className="text-sm font-medium">Areas</legend>
+            <div className="grid grid-cols-2 gap-1 rounded-md border p-2">
+              {state.activities.map((a) => (
+                <label key={a.id} className="flex items-center gap-2 text-sm">
+                  <input type="checkbox" checked={activityIds.includes(a.id)} onChange={(e) => setActivityIds(e.target.checked ? [...activityIds, a.id] : activityIds.filter((x) => x !== a.id))} />
+                  {a.name}
+                </label>
+              ))}
+            </div>
+          </fieldset>
+          <label className="flex items-center gap-2 text-sm">
+            <input type="checkbox" checked={sponsors} onChange={(e) => setSponsors(e.target.checked)} />
+            List the sponsors for these areas on this block
+          </label>
+          <DialogFooter className="sm:justify-between">
+            {initial ? (
+              <Button
+                type="button"
+                variant="ghost"
+                className="text-destructive"
+                onClick={() => {
+                  if (confirm(`Remove "${initial.label}" from the agenda?`)) {
+                    deleteBlock(ids, initial);
+                    onClose();
+                  }
+                }}
+              >
+                Remove
+              </Button>
+            ) : (
+              <span />
+            )}
+            <Button type="submit" disabled={activityIds.length === 0 || !b.label.trim()}>
+              Save
+            </Button>
+          </DialogFooter>
+        </form>
+      </DialogContent>
+    </Dialog>
   );
 }
 

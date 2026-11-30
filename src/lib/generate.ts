@@ -33,6 +33,7 @@ function make(ctx: Ctx, id: string, owner: { type: Deliverable["ownerType"]; id:
     formats: it.formats,
     note: it.note,
     slots: it.slots,
+    guidelines: it.guidelines,
     submissions: [],
     comments: [],
   };
@@ -56,16 +57,30 @@ export function sessionItems(ctx: Ctx, session: Session, nextId: MakeId, onlyIte
       const sp = ctx.participants.find((p) => p.id === spId);
       if (it.externalOnly && sp?.company === "DDN") continue;
       if (has((d) => d.participantId === spId && d.label === it.label)) continue;
-      out.push(make(ctx, nextId(), { type: "session", id: session.id }, it, brand, spId));
+      // DDN speakers don't send company logos.
+      const slots = sp?.company === "DDN" ? it.slots?.filter((sl) => sl !== "logo_full" && sl !== "logo_knockout") : it.slots;
+      out.push(make(ctx, nextId(), { type: "session", id: session.id }, { ...it, slots }, brand, spId));
     }
   }
   return out;
 }
 
-/** Items a sponsorship owes. Logos and brand guidelines are owed once per sponsor, across areas. */
+/** Added to a sponsor tagged "requires POP": one short request before the show, one delivery after. */
+export const POP_ITEMS: PackageItem[] = [
+  {
+    type: "pop_form",
+    label: "POP request",
+    deadline: "pop",
+    guidelines: ["One or two lines is plenty. For example: wide shot of the demo station with visitors, and a close-up of the panel."],
+  },
+  { type: "pop_report", label: "Proof of performance", deadline: "pop_delivery" },
+];
+
+/** Items a sponsorship owes. Brand files and POP are owed once per sponsor, across areas. */
 export function sponsorshipItems(ctx: Ctx, sh: Sponsorship, nextId: MakeId, onlyItems?: PackageItem[]): Deliverable[] {
   const pk = ctx.packages.find((p) => p.id === sh.packageId);
-  const items = onlyItems ?? pk?.deliverables ?? [];
+  const base = onlyItems ?? (pk?.deliverables ?? []).filter((it) => it.type !== "pop_form" && it.type !== "pop_report");
+  const items = sh.requiresPop && !onlyItems ? [...base, ...POP_ITEMS] : base;
   const brand = reviewerFor(ctx);
   const sameSponsor = new Set(ctx.sponsorships.filter((x) => x.sponsor === sh.sponsor).map((x) => x.id));
   sameSponsor.add(sh.id);

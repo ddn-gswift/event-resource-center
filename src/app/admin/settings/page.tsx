@@ -12,8 +12,11 @@ import { Card } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { canEditPackage, formatDate, formatDateTime, isOverdue, isPopUnlocked, KIT_SLOTS, nextMove } from "@/lib/rules";
+import { canEditPackage, formatDate, formatDateTime, isOverdue, isPopUnlocked, isSuperAdmin, KIT_SLOTS, nextMove } from "@/lib/rules";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import { DEADLINE_LABEL, PackageEditor } from "@/components/package-editor";
+import { Included } from "@/components/included";
 import type { PackageTemplate, Role } from "@/lib/types";
 
 function Directory() {
@@ -190,7 +193,7 @@ function Packages() {
                 </Button>
               )}
             </div>
-            <div className="grid gap-4 md:grid-cols-2">
+            <div className="space-y-4">
               {state.packages
                 .filter((pk) => pk.kind === kind)
                 .map((pk) => {
@@ -211,6 +214,8 @@ function Packages() {
                           </Button>
                         )}
                       </div>
+                      <Included items={pk.particulars} />
+                      <p className="text-muted-foreground text-xs font-semibold tracking-wide uppercase">What they owe us</p>
                       <ul className="text-sm">
                         {pk.deliverables.map((d) => (
                           <li key={d.label} className="flex justify-between gap-2 border-t py-1.5">
@@ -220,7 +225,7 @@ function Packages() {
                             </span>
                             <span className="text-muted-foreground text-right text-xs whitespace-nowrap">
                               {d.deadline === "pop_delivery" ? `${ev.defaultDeadlines.pop_delivery} days after show` : `${ev.defaultDeadlines[d.deadline]} days before show`}
-                              {kind === "speaker" && <span className="block">{d.per === "session" ? "per session" : d.externalOnly ? "per speaker, not DDN" : "per speaker"}</span>}
+                              {kind === "speaker" && <span className="block">{d.per === "session" ? "per session" : d.externalOnly ? "per speaker, outside DDN only" : "per speaker"}</span>}
                             </span>
                           </li>
                         ))}
@@ -237,19 +242,95 @@ function Packages() {
   );
 }
 
+/** Super admins edit the event and each activity's location. Everyone else reads them. */
+function EventDetails() {
+  const { state, me, updateEvent, updateActivity } = useStore();
+  const ev = state.events[0];
+  const can = isSuperAdmin(me);
+  const [f, setF] = React.useState({ name: ev.name, venue: ev.venue, startDate: ev.startDate, endDate: ev.endDate, timezoneLabel: ev.timezoneLabel });
+  const [places, setPlaces] = React.useState(Object.fromEntries(state.activities.map((a) => [a.id, a.place])));
+  const [saved, setSaved] = React.useState(false);
+  if (!can) {
+    return (
+      <Card className="gap-3 px-6 md:col-span-2">
+        <p className="font-semibold">{ev.name}</p>
+        <p className="text-muted-foreground text-sm">
+          {ev.venue} · {formatDate(ev.startDate)} to {formatDate(ev.endDate)} · {ev.timezoneLabel} time
+        </p>
+        <ul className="text-sm">
+          {state.activities.map((a) => (
+            <li key={a.id} className="flex justify-between gap-4 border-t py-1.5">
+              <span>{a.name}</span>
+              <span className="text-muted-foreground">{a.place}</span>
+            </li>
+          ))}
+        </ul>
+        <p className="text-muted-foreground text-xs">Only super admins can change event details.</p>
+      </Card>
+    );
+  }
+  return (
+    <Card className="gap-4 px-6 md:col-span-2">
+      <form
+        className="space-y-4"
+        onSubmit={(e) => {
+          e.preventDefault();
+          updateEvent(f);
+          for (const a of state.activities) if (places[a.id] !== a.place) updateActivity(a.id, { place: places[a.id] });
+          setSaved(true);
+          setTimeout(() => setSaved(false), 2000);
+        }}
+      >
+        <p className="font-semibold">Event details</p>
+        <div className="grid gap-3 sm:grid-cols-2">
+          <div className="space-y-1.5">
+            <Label htmlFor="ev-name">Event name</Label>
+            <Input id="ev-name" required value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} />
+          </div>
+          <div className="space-y-1.5">
+            <Label htmlFor="ev-venue">Venue</Label>
+            <Input id="ev-venue" required value={f.venue} onChange={(e) => setF({ ...f, venue: e.target.value })} />
+          </div>
+          <div className="grid grid-cols-3 gap-2 sm:col-span-2">
+            <div className="space-y-1.5">
+              <Label htmlFor="ev-start">First day</Label>
+              <Input id="ev-start" type="date" required value={f.startDate} onChange={(e) => setF({ ...f, startDate: e.target.value })} />
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="ev-end">Last day</Label>
+              <Input id="ev-end" type="date" required value={f.endDate} onChange={(e) => setF({ ...f, endDate: e.target.value })} />
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="ev-tz">Time zone</Label>
+              <Input id="ev-tz" required value={f.timezoneLabel} onChange={(e) => setF({ ...f, timezoneLabel: e.target.value })} />
+            </div>
+          </div>
+        </div>
+        <div className="space-y-2">
+          <p className="text-sm font-medium">Locations</p>
+          {state.activities.map((a) => (
+            <div key={a.id} className="grid items-center gap-2 sm:grid-cols-[12rem_1fr]">
+              <Label htmlFor={`pl-${a.id}`} className="text-muted-foreground font-normal">
+                {a.name}
+              </Label>
+              <Input id={`pl-${a.id}`} value={places[a.id]} onChange={(e) => setPlaces({ ...places, [a.id]: e.target.value })} />
+            </div>
+          ))}
+        </div>
+        <p className="text-muted-foreground text-xs">Changing the show dates doesn&apos;t move existing sessions or due dates. Edit those on the Agenda and on each task.</p>
+        <Button type="submit">{saved ? "Saved" : "Save event details"}</Button>
+      </form>
+    </Card>
+  );
+}
+
 function EventSettings() {
   const { state, setWrapped } = useStore();
   const ev = state.events[0];
   const popOpen = isPopUnlocked(ev);
   return (
     <div className="grid gap-4 md:grid-cols-2">
-      <Card className="gap-3 px-6">
-        <p className="font-semibold">{ev.name}</p>
-        <p className="text-muted-foreground text-sm">
-          {ev.venue} · {formatDate(ev.startDate)} to {formatDate(ev.endDate)}
-        </p>
-        {ev.note && <p className="text-muted-foreground text-xs">{ev.note}</p>}
-      </Card>
+      <EventDetails />
       <Card className="gap-3 px-6">
         <p className="font-semibold">Proof of performance</p>
         <p className="text-muted-foreground text-sm">

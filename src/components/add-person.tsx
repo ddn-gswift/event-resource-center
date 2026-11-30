@@ -12,7 +12,9 @@ import type { AdminType, Participant, Role, SpeakerGroup } from "@/lib/types";
 
 export const ROLE_LABEL: Record<Role, string> = { speaker: "Speaker", sponsor_contact: "Sponsor contact", admin: "Admin" };
 export const ADMIN_TYPE_LABEL: Record<AdminType, string> = { all: "Sponsors and speakers", sponsors: "Sponsor admin", speakers: "Speaker admin" };
-export const GROUP_LABEL: Record<SpeakerGroup, string> = { partner: "Partner (Jordan)", ddn: "DDNer (Casey)", customer: "Customer (Riley)" };
+/** Speaker type, as shown in lists. */
+export const SPEAKER_TYPE: Record<SpeakerGroup, string> = { partner: "Partner", customer: "Customer", ddn: "DDN" };
+export const GROUP_LABEL: Record<SpeakerGroup, string> = { partner: "Partner speaker", customer: "Customer speaker", ddn: "DDN speaker" };
 
 function linkUrl(token: string) {
   const base = process.env.NEXT_PUBLIC_BASE_PATH || "";
