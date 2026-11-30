@@ -12,7 +12,7 @@ import { Card } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { addDays, canEditPackage, formatDate, formatDateTime, isOverdue, isPopUnlocked, isSuperAdmin, KIT_SLOTS, nextMove } from "@/lib/rules";
+import { addDays, canEditPackage, daysBetween, formatDateTime, isOverdue, isSuperAdmin, KIT_SLOTS, nextMove } from "@/lib/rules";
 import { NativeSelect } from "@/components/ui/native-select";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -205,7 +205,7 @@ function Packages() {
                         <div>
                           <p className="font-semibold">{pk.name}</p>
                           <p className="text-muted-foreground text-sm">
-                            {state.activities.find((a) => a.id === pk.activityId)?.name} · used by {users} {kind === "sponsor" ? "sponsorship" : "session"}
+                            {state.activities.find((a) => a.id === pk.activityId)?.name} · used by {users} {kind === "sponsor" ? "sponsor" : "session"}
                             {users === 1 ? "" : "s"}
                           </p>
                         </div>
@@ -243,56 +243,65 @@ function Packages() {
   );
 }
 
-/** Super admins edit the event and each activity's location. Everyone else reads them. */
-function EventDetails() {
-  const { state, me, updateEvent, updateActivity } = useStore();
+type LocationRow = { id?: string; name: string; place: string; usedBy: string; where: "Booth" | "Off floor" };
+
+/**
+ * Event setup, in the order you'd set it up: the event, its locations, then default due dates.
+ * One Save. Super admins edit; everyone else reads.
+ */
+function EventSetup() {
+  const { state, me, updateEvent, updateActivity, addActivity, setDefaultDeadline } = useStore();
   const ev = state.events[0];
   const can = isSuperAdmin(me);
+  const keys = Object.keys(DEADLINE_LABEL) as DeadlineKey[];
+  const dateFor = (k: DeadlineKey) => (k === "pop_delivery" ? addDays(ev.endDate, ev.defaultDeadlines[k]) : addDays(ev.startDate, -ev.defaultDeadlines[k]));
+
   const [f, setF] = React.useState({ name: ev.name, venue: ev.venue, startDate: ev.startDate, endDate: ev.endDate, timezoneLabel: ev.timezoneLabel });
-  const [places, setPlaces] = React.useState(Object.fromEntries(state.activities.map((a) => [a.id, a.place])));
+  const [rows, setRows] = React.useState<LocationRow[]>(state.activities.map((a) => ({ id: a.id, name: a.name, place: a.place, usedBy: a.usedBy, where: a.where })));
+  const [dates, setDates] = React.useState(Object.fromEntries(keys.map((k) => [k, dateFor(k)])) as Record<DeadlineKey, string>);
   const [saved, setSaved] = React.useState(false);
-  if (!can) {
-    return (
-      <Card className="gap-3 px-6 md:col-span-2">
-        <p className="font-semibold">{ev.name}</p>
-        <p className="text-muted-foreground text-sm">
-          {ev.venue} · {formatDate(ev.startDate)} to {formatDate(ev.endDate)} · {ev.timezoneLabel} time
-        </p>
-        <ul className="text-sm">
-          {state.activities.map((a) => (
-            <li key={a.id} className="flex justify-between gap-4 border-t py-1.5">
-              <span>{a.name}</span>
-              <span className="text-muted-foreground">{a.place}</span>
-            </li>
-          ))}
-        </ul>
-        <p className="text-muted-foreground text-xs">Only super admins can change event details.</p>
-      </Card>
-    );
-  }
+
+  const daysText = (k: DeadlineKey) => {
+    const d = k === "pop_delivery" ? daysBetween(f.endDate, dates[k]) : daysBetween(dates[k], f.startDate);
+    return k === "pop_delivery" ? `${d} days after the show` : `${d} days before the show`;
+  };
+
+  const save = () => {
+    updateEvent(f);
+    for (const r of rows) {
+      const a = state.activities.find((x) => x.id === r.id);
+      if (a && (a.place !== r.place || a.name !== r.name)) updateActivity(a.id, { name: r.name, place: r.place });
+      if (!r.id && r.name.trim() && r.place.trim()) addActivity({ name: r.name.trim(), place: r.place.trim(), usedBy: r.usedBy, where: r.where });
+    }
+    for (const k of keys) if (dates[k] !== dateFor(k)) setDefaultDeadline(k, dates[k]);
+    setRows((rs) => rs.filter((r) => r.id || (r.name.trim() && r.place.trim())));
+    setSaved(true);
+    setTimeout(() => setSaved(false), 2000);
+  };
+
   return (
-    <Card className="gap-4 px-6 md:col-span-2">
-      <form
-        className="space-y-4"
-        onSubmit={(e) => {
-          e.preventDefault();
-          updateEvent(f);
-          for (const a of state.activities) if (places[a.id] !== a.place) updateActivity(a.id, { place: places[a.id] });
-          setSaved(true);
-          setTimeout(() => setSaved(false), 2000);
-        }}
-      >
-        <p className="font-semibold">Event details</p>
-        <div className="grid gap-3 sm:grid-cols-2">
-          <div className="space-y-1.5">
-            <Label htmlFor="ev-name">Event name</Label>
-            <Input id="ev-name" required value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} />
+    <form
+      className="space-y-4"
+      onSubmit={(e) => {
+        e.preventDefault();
+        save();
+      }}
+    >
+      {!can && <p className="text-muted-foreground text-sm">Only super admins can change the event setup.</p>}
+      <fieldset disabled={!can} className="space-y-4">
+        <Card className="gap-4 px-6">
+          <p className="font-semibold">1. The event</p>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <div className="space-y-1.5">
+              <Label htmlFor="ev-name">Name</Label>
+              <Input id="ev-name" required value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} />
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="ev-venue">Venue</Label>
+              <Input id="ev-venue" required value={f.venue} onChange={(e) => setF({ ...f, venue: e.target.value })} />
+            </div>
           </div>
-          <div className="space-y-1.5">
-            <Label htmlFor="ev-venue">Venue</Label>
-            <Input id="ev-venue" required value={f.venue} onChange={(e) => setF({ ...f, venue: e.target.value })} />
-          </div>
-          <div className="grid grid-cols-3 gap-2 sm:col-span-2">
+          <div className="grid gap-3 sm:grid-cols-3">
             <div className="space-y-1.5">
               <Label htmlFor="ev-start">First day</Label>
               <Input id="ev-start" type="date" required value={f.startDate} onChange={(e) => setF({ ...f, startDate: e.target.value })} />
@@ -306,144 +315,86 @@ function EventDetails() {
               <Input id="ev-tz" required value={f.timezoneLabel} onChange={(e) => setF({ ...f, timezoneLabel: e.target.value })} />
             </div>
           </div>
-        </div>
-        <div className="space-y-2">
-          <p className="text-sm font-medium">Locations</p>
-          {state.activities.map((a) => (
-            <div key={a.id} className="grid items-center gap-2 sm:grid-cols-[12rem_1fr]">
-              <Label htmlFor={`pl-${a.id}`} className="text-muted-foreground font-normal">
-                {a.name}
-              </Label>
-              <Input id={`pl-${a.id}`} value={places[a.id]} onChange={(e) => setPlaces({ ...places, [a.id]: e.target.value })} />
+          <p className="text-muted-foreground text-xs">Changing the show dates doesn&apos;t move sessions. Move those on the Agenda.</p>
+        </Card>
+
+        <Card className="gap-3 px-6">
+          <p className="font-semibold">2. Locations</p>
+          <div className="text-muted-foreground hidden gap-2 text-xs sm:grid sm:grid-cols-[12rem_1fr_9rem]">
+            <span>Name</span>
+            <span>Where</span>
+            <span>Used by</span>
+          </div>
+          {rows.map((r, i) => (
+            <div key={r.id ?? `new${i}`} className="grid gap-2 sm:grid-cols-[12rem_1fr_9rem]">
+              <Input aria-label="Location name" value={r.name} placeholder="Name" onChange={(e) => setRows(rows.map((x, j) => (j === i ? { ...x, name: e.target.value } : x)))} />
+              <Input aria-label="Where" value={r.place} placeholder="Where, like Booth 4211, back wall" onChange={(e) => setRows(rows.map((x, j) => (j === i ? { ...x, place: e.target.value } : x)))} />
+              <NativeSelect aria-label="Used by" value={r.usedBy} disabled={!!r.id} onChange={(e) => setRows(rows.map((x, j) => (j === i ? { ...x, usedBy: e.target.value } : x)))}>
+                <option value="Speakers">Speakers</option>
+                <option value="Sponsors">Sponsors</option>
+                <option value="Speakers, sponsors">Both</option>
+              </NativeSelect>
             </div>
           ))}
-        </div>
-        <p className="text-muted-foreground text-xs">Changing the show dates doesn&apos;t move existing sessions or due dates. Edit those on the Agenda and on each task.</p>
-        <Button type="submit">{saved ? "Saved" : "Save event details"}</Button>
-      </form>
-      <AddLocation />
-    </Card>
-  );
-}
+          <div>
+            <Button type="button" variant="outline" size="sm" onClick={() => setRows([...rows, { name: "", place: "", usedBy: "Sponsors", where: "Booth" }])}>
+              <PlusIcon /> Add location
+            </Button>
+          </div>
+        </Card>
 
-function AddLocation() {
-  const { addActivity } = useStore();
-  const [f, setF] = React.useState({ name: "", place: "", usedBy: "Speakers", where: "Booth" as "Booth" | "Off floor" });
-  return (
-    <form
-      className="space-y-2 border-t pt-4"
-      onSubmit={(e) => {
-        e.preventDefault();
-        addActivity({ name: f.name.trim(), place: f.place.trim(), usedBy: f.usedBy, where: f.where });
-        setF({ ...f, name: "", place: "" });
-      }}
-    >
-      <p className="text-sm font-medium">Add a location</p>
-      <div className="grid gap-2 sm:grid-cols-[1fr_1.4fr_10rem_9rem_auto]">
-        <Input aria-label="Name" required placeholder="Name, like Customer Lounge" value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} />
-        <Input aria-label="Where" required placeholder="Where, like Booth 4211, back wall" value={f.place} onChange={(e) => setF({ ...f, place: e.target.value })} />
-        <NativeSelect aria-label="Used by" value={f.usedBy} onChange={(e) => setF({ ...f, usedBy: e.target.value })}>
-          <option value="Speakers">Speakers</option>
-          <option value="Sponsors">Sponsors</option>
-          <option value="Speakers, sponsors">Both</option>
-        </NativeSelect>
-        <NativeSelect aria-label="On or off floor" value={f.where} onChange={(e) => setF({ ...f, where: e.target.value as "Booth" | "Off floor" })}>
-          <option value="Booth">Booth</option>
-          <option value="Off floor">Off floor</option>
-        </NativeSelect>
-        <Button type="submit" variant="outline">
-          Add
-        </Button>
-      </div>
+        <Card className="gap-3 px-6">
+          <div>
+            <p className="font-semibold">3. Default due dates</p>
+            <p className="text-muted-foreground text-sm">Pick a date for each. Tasks move with it unless someone set their date by hand.</p>
+          </div>
+          <ul className="text-sm">
+            {keys.map((k) => {
+              const count = state.deliverables.filter((d) => d.deadline === k && !d.dueOverridden).length;
+              return (
+                <li key={k} className="grid items-center gap-2 border-t py-2 sm:grid-cols-[14rem_11rem_1fr]">
+                  <span>{DEADLINE_LABEL[k]}</span>
+                  <Input type="date" aria-label={`${DEADLINE_LABEL[k]} due date`} value={dates[k]} onChange={(e) => e.target.value && setDates({ ...dates, [k]: e.target.value })} />
+                  <span className="text-muted-foreground">
+                    {daysText(k)} · {count} task{count === 1 ? "" : "s"}
+                  </span>
+                </li>
+              );
+            })}
+          </ul>
+        </Card>
+      </fieldset>
+      {can && (
+        <div className="bg-background sticky bottom-0 border-t py-3">
+          <Button type="submit">{saved ? "Saved" : "Save event setup"}</Button>
+        </div>
+      )}
     </form>
-  );
-}
-
-/** Pick the date each kind of task is due. Days before the show are worked out. Tasks nobody moved by hand follow. */
-function DefaultDueDates() {
-  const { state, me, setDefaultDeadline } = useStore();
-  const ev = state.events[0];
-  const can = isSuperAdmin(me);
-  const keys = Object.keys(DEADLINE_LABEL) as DeadlineKey[];
-  const dateFor = (k: DeadlineKey) => (k === "pop_delivery" ? addDays(ev.endDate, ev.defaultDeadlines[k]) : addDays(ev.startDate, -ev.defaultDeadlines[k]));
-  return (
-    <Card className="gap-3 px-6 md:col-span-2">
-      <div>
-        <p className="font-semibold">Default due dates</p>
-        <p className="text-muted-foreground text-sm">
-          {can ? "Pick a date for each. Tasks on that default move with it, unless someone set their date by hand." : "Only super admins can change these."}
-        </p>
-      </div>
-      <ul className="text-sm">
-        {keys.map((k) => {
-          const count = state.deliverables.filter((d) => d.deadline === k && !d.dueOverridden).length;
-          const days = ev.defaultDeadlines[k];
-          return (
-            <li key={k} className="grid items-center gap-2 border-t py-2 sm:grid-cols-[12rem_11rem_1fr]">
-              <span>{DEADLINE_LABEL[k]}</span>
-              {can ? (
-                <Input type="date" aria-label={`${DEADLINE_LABEL[k]} due date`} value={dateFor(k)} onChange={(e) => e.target.value && setDefaultDeadline(k, e.target.value)} />
-              ) : (
-                <span>{formatDate(dateFor(k))}</span>
-              )}
-              <span className="text-muted-foreground">
-                {k === "pop_delivery" ? `${days} days after the show` : `${days} days before the show`} · {count} task{count === 1 ? "" : "s"}
-              </span>
-            </li>
-          );
-        })}
-      </ul>
-    </Card>
-  );
-}
-
-function EventSettings() {
-  const { state, setWrapped } = useStore();
-  const ev = state.events[0];
-  const popOpen = isPopUnlocked(ev);
-  return (
-    <div className="grid gap-4 md:grid-cols-2">
-      <EventDetails />
-      <Card className="gap-3 px-6">
-        <p className="font-semibold">Proof of performance</p>
-        <p className="text-muted-foreground text-sm">
-          {popOpen
-            ? "Open. Admins can post POP files on each sponsor's page and send them."
-            : `Locked until the show ends on ${formatDate(ev.endDate)}. Mark the event wrapped to open it sooner.`}
-        </p>
-        <div>
-          <Button variant={ev.wrapped ? "outline" : "default"} onClick={() => setWrapped(!ev.wrapped)}>
-            {ev.wrapped ? "Undo: mark event not wrapped" : "Mark event wrapped"}
-          </Button>
-        </div>
-      </Card>
-      <DefaultDueDates />
-    </div>
   );
 }
 
 function Settings() {
   return (
     <>
-      <PageHeader title="Admin" description="The event, everyone with access, the packages sponsors and speakers are built from, and the full activity log." />
+      <PageHeader title="Admin" description="Set up the event, the packages sponsors and speakers get, and who has access." />
       <Tabs defaultValue="event">
         <TabsList>
-          <TabsTrigger value="event">Event</TabsTrigger>
-          <TabsTrigger value="directory">Directory</TabsTrigger>
+          <TabsTrigger value="event">Event setup</TabsTrigger>
           <TabsTrigger value="packages">Packages</TabsTrigger>
+          <TabsTrigger value="directory">People</TabsTrigger>
           <TabsTrigger value="log">Activity log</TabsTrigger>
         </TabsList>
         <TabsContent value="event" className="pt-3">
-          <EventSettings />
+          <EventSetup />
+        </TabsContent>
+        <TabsContent value="packages" className="pt-3">
+          <Packages />
         </TabsContent>
         <TabsContent value="directory" className="pt-3">
           <Directory />
         </TabsContent>
         <TabsContent value="log" className="pt-3">
           <ActivityLog />
-        </TabsContent>
-        <TabsContent value="packages" className="pt-3">
-          <Packages />
         </TabsContent>
       </Tabs>
     </>

@@ -16,15 +16,19 @@ Admins:
 
 ## Admin tabs
 
-- **Agenda.** Sessions, show hours, Convergence and After Dark by day, with their sponsors. Add or edit sessions here and export the CSV.
-- **Sponsors.** One card per sponsor. Each sponsor page starts with the sponsor and their brand files, then a block for each package (what's included, then tasks, including the POP request), then proof of performance by package.
-- **Speakers.** Grouped by location, sorted by time, with the speaker type. Each speaker has a page with their sessions. Tick "Requires POP" on a session to add a POP request and delivery.
-- **All items.** Every task in one list, for chasing.
-- **Admin.** The event: details, locations (add new ones), default due dates set by date, and the wrap switch. Also the directory, packages and the activity log.
+In the order you'd use them:
+
+- **Agenda.** Sessions, show hours, Convergence and After Dark by day. Add or edit sessions, export the CSV. Super admins can edit time blocks.
+- **Sponsors.** The wrap switch for proof of performance sits at the top. One card per sponsor. Each sponsor page: the sponsor and their brand files, a block per package (what's included, then tasks), then proof of performance by package, with the Requires POP switch.
+- **Speakers.** By location, sorted by time, with speaker type. Each speaker has a page with their sessions. Tick Requires POP on a session to add POP.
+- **To chase.** Opens on what needs action: overdue tasks and tasks with DDN.
+- **Admin.** Event setup (the event, locations, default due dates, one Save), packages, people and the activity log.
 
 ## What sponsors and speakers see
 
-Sponsors get one card for their company. Each area leads with what's included, then the tasks. Speakers get one card per session: what's included, a speaker guidelines popup with the PDF and templates, then their tasks. Below that is the agenda for their location on the days they speak.
+Sponsors get their brand files first, then a block per package: what's included, then their tasks. Speakers get a card per session: what's included, their tasks and a speaker guidelines popup, then the agenda for their location on the days they speak.
+
+Their tasks show one of four states: To do, With DDN, Done or Overdue. Admins see the full review status.
 
 ## Tasks
 

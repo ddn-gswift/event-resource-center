@@ -17,7 +17,7 @@ import type {
   SubmissionContent,
 } from "./types";
 
-export const STATE_VERSION = 10;
+export const STATE_VERSION = 11;
 
 const basePath = process.env.NEXT_PUBLIC_BASE_PATH || "";
 
@@ -89,7 +89,7 @@ export function buildSeed(): AppState {
       ],
     },
     { id: "a_demo", eventId: ev.id, name: "Demo zone", where: "Booth", place: "Booth 4211, demo zone", usedBy: "Sponsors", schedule: showHours, guidelines: [] },
-    { id: "a_hosp", eventId: ev.id, name: "Hospitality sponsorship", where: "Booth", place: "Booth 4211, Perks counter", usedBy: "Sponsors", schedule: showHours, guidelines: [] },
+    { id: "a_hosp", eventId: ev.id, name: "Hospitality", where: "Booth", place: "Booth 4211, Perks counter", usedBy: "Sponsors", schedule: showHours, guidelines: [] },
     { id: "a_column", eventId: ev.id, name: "Column takeover", where: "Booth", place: "Booth 4211, column tower", usedBy: "Sponsors", schedule: showHours, guidelines: [] },
     {
       id: "a_conv",

@@ -9,8 +9,9 @@ export function ItemRows({ items, sublabel }: { items: Deliverable[]; sublabel?:
   return (
     <ul className="h-fit self-start divide-y rounded-md border">
       {items.map((d) => {
+        // Show "2 of 4 in" only while something is still missing.
         const kit = (d.slots?.length || d.type === "profile") && !isDone(d) ? kitProgress(d) : null;
-        const sub = [sublabel?.(d), kit ? `${kit.filled} of ${kit.total} in` : undefined].filter(Boolean).join(" · ");
+        const sub = [sublabel?.(d), kit && kit.filled < kit.total ? `${kit.filled} of ${kit.total} in` : undefined].filter(Boolean).join(" · ");
         return (
           <li key={d.id}>
             {/* Fixed columns so every row's date starts in the same place. */}

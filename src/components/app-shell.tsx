@@ -11,7 +11,7 @@ const ADMIN_NAV = [
   { href: "/admin/", label: "Agenda", match: ["/admin"] },
   { href: "/admin/sponsors/", label: "Sponsors", match: ["/admin/sponsors", "/admin/sponsor"] },
   { href: "/admin/speakers/", label: "Speakers", match: ["/admin/speakers", "/admin/speaker"] },
-  { href: "/admin/items/", label: "All items", match: ["/admin/items"] },
+  { href: "/admin/items/", label: "To chase", match: ["/admin/items"] },
   { href: "/admin/settings/", label: "Admin", match: ["/admin/settings"] },
 ];
 

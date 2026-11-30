@@ -12,7 +12,7 @@ import type { AppState, Session } from "@/lib/types";
 
 export function toCSV(state: AppState) {
   const esc = (v: string) => (/[",\n]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v);
-  const header = ["Date", "Start", "End", "Activity", "Place", "Session", "Speakers", "Companies", "Presentation status", "Presentation file or link", "Presentation submitted"];
+  const header = ["Date", "Start", "End", "Location", "Place", "Session", "Speakers", "Companies", "Presentation status", "Presentation file or link", "Presentation submitted"];
   const rows = [...state.sessions]
     .sort((a, b) => (a.date + a.start).localeCompare(b.date + b.start))
     .map((s) => {
@@ -110,7 +110,7 @@ function SessionForm({ initial, onSave, sessionId }: { initial: Draft; onSave: (
             <Input id="title" required value={draft.title} onChange={(e) => set("title", e.target.value)} />
           </div>
           <div className="space-y-1.5">
-            <Label htmlFor="activity">Activity</Label>
+            <Label htmlFor="activity">Location</Label>
             <NativeSelect id="activity" value={draft.activityId} onChange={(e) => set("activityId", e.target.value)}>
               {state.activities
                 .filter((a) => a.usedBy.includes("Speakers"))

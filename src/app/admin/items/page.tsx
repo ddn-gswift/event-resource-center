@@ -14,7 +14,7 @@ import { isOverdue, nextMove, STATUS_LABEL, TYPE_INFO } from "@/lib/rules";
 import type { DeliverableType, Status } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
-type Quick = "all" | "overdue" | "ddn" | "participant" | "mine";
+type Quick = "needs" | "all" | "overdue" | "ddn" | "participant" | "mine";
 
 function Board() {
   const { state, me } = useStore();
@@ -23,10 +23,11 @@ function Board() {
   const [status, setStatus] = React.useState<"all" | Status>("all");
   const [type, setType] = React.useState<"all" | DeliverableType>("all");
   const [q, setQ] = React.useState("");
-  const [quick, setQuick] = React.useState<Quick>("all");
+  const [quick, setQuick] = React.useState<Quick>("needs");
 
   const rows = state.deliverables.map((d) => ({ d, o: ownerLabel(state, d) }));
   const counts = {
+    needs: rows.filter((r) => isOverdue(r.d) || nextMove(r.d) === "ddn").length,
     all: rows.length,
     overdue: rows.filter((r) => isOverdue(r.d)).length,
     ddn: rows.filter((r) => nextMove(r.d) === "ddn").length,
@@ -40,6 +41,7 @@ function Board() {
       if (activity !== "all" && o.activity !== actName(activity)) return false;
       if (status !== "all" && d.status !== status) return false;
       if (type !== "all" && d.type !== type) return false;
+      if (quick === "needs" && !(isOverdue(d) || nextMove(d) === "ddn")) return false;
       if (quick === "overdue" && !isOverdue(d)) return false;
       if (quick === "ddn" && nextMove(d) !== "ddn") return false;
       if (quick === "participant" && nextMove(d) !== "participant") return false;
@@ -53,16 +55,17 @@ function Board() {
     .sort((a, b) => a.d.dueDate.localeCompare(b.d.dueDate));
 
   const chips: { key: Quick; label: string }[] = [
-    { key: "all", label: "All" },
+    { key: "needs", label: "Needs action" },
     { key: "overdue", label: "Overdue" },
     { key: "ddn", label: "With DDN" },
     { key: "participant", label: "Waiting on them" },
     { key: "mine", label: "My reviews" },
+    { key: "all", label: "All" },
   ];
 
   return (
     <>
-      <PageHeader title="All items" description="Every speaker and sponsor item in one list, nearest deadline first. Click a row to review." />
+      <PageHeader title="To chase" description="Overdue tasks and tasks with DDN, nearest deadline first. Click a row to open it." />
       <div className="mb-4 flex flex-wrap gap-2">
         {chips.map((c) => (
           <Button
@@ -79,7 +82,7 @@ function Board() {
       <div className="mb-4 grid gap-2 sm:grid-cols-4">
         <Input placeholder="Search person, sponsor, session" value={q} onChange={(e) => setQ(e.target.value)} />
         <NativeSelect value={activity} onChange={(e) => setActivity(e.target.value)} aria-label="Activity">
-          <option value="all">All activities</option>
+          <option value="all">All locations</option>
           {state.activities.map((a) => (
             <option key={a.id} value={a.id}>
               {a.name}
@@ -110,7 +113,7 @@ function Board() {
               <TableHead className="pl-4">Due</TableHead>
               <TableHead>Item</TableHead>
               <TableHead>Who</TableHead>
-              <TableHead>Activity</TableHead>
+              <TableHead>Location</TableHead>
               <TableHead>Status</TableHead>
               <TableHead>Next move</TableHead>
               <TableHead className="pr-4">Reviewer</TableHead>

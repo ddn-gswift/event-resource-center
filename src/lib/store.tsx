@@ -460,7 +460,7 @@ export function ownerLabel(state: AppState, d: Deliverable): { who: string; what
     return { who: person ? `${person.name}, ${person.company}` : "Unassigned", what: s?.title ?? "", activity: act?.name ?? "" };
   }
   const sh = state.sponsorships.find((x) => x.id === d.ownerId);
-  if (d.sponsorLevel) return { who: sh?.sponsor ?? "", what: d.label, activity: "All areas" };
+  if (d.sponsorLevel) return { who: sh?.sponsor ?? "", what: d.label, activity: "All packages" };
   const act = state.activities.find((a) => a.id === sh?.activityId);
   const pk = state.packages.find((p) => p.id === sh?.packageId);
   return { who: sh?.sponsor ?? "", what: pk?.name ?? "", activity: act?.name ?? "" };

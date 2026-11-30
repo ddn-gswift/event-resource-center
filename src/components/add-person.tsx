@@ -78,9 +78,9 @@ export function AddPerson({ open, onOpenChange, defaultRole = "speaker" }: { ope
             <CopyLink token={result.token} />
             <p className="text-muted-foreground text-xs">
               {result.p.role === "speaker"
-                ? "Next: add them to a session on the Speakers page. That creates their deliverables."
+                ? "Next: add them to a session on the Agenda. That creates their tasks."
                 : result.p.role === "sponsor_contact"
-                  ? "Next: add them to a sponsorship from the sponsor's page. That creates their deliverables."
+                  ? "Next: add them to a package from the sponsor's page. That creates their tasks."
                   : ""}
             </p>
             <DialogFooter>

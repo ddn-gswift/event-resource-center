@@ -82,8 +82,8 @@ function Agenda() {
         }
       />
       <div className="mb-6 w-56">
-        <NativeSelect value={activity} onChange={(e) => setActivity(e.target.value)} aria-label="Activity">
-          <option value="all">All activities</option>
+        <NativeSelect value={activity} onChange={(e) => setActivity(e.target.value)} aria-label="Location">
+          <option value="all">All locations</option>
           {state.activities.map((a) => (
             <option key={a.id} value={a.id}>
               {a.name}
@@ -119,7 +119,7 @@ function Agenda() {
             </Card>
           </section>
         ))}
-        {days.length === 0 && <p className="text-muted-foreground text-sm">Nothing scheduled for this activity.</p>}
+        {days.length === 0 && <p className="text-muted-foreground text-sm">Nothing scheduled here.</p>}
       </div>
 
       <SessionDialog
@@ -265,7 +265,7 @@ function BlockDialog({ ids, initial, onClose }: { ids: string[]; initial?: Sched
             <Input id="b-place" value={b.place ?? ""} onChange={(e) => set("place", e.target.value)} placeholder={defaultPlace ?? "Location"} />
           </div>
           <fieldset className="space-y-1.5">
-            <legend className="text-sm font-medium">Areas</legend>
+            <legend className="text-sm font-medium">Locations</legend>
             <div className="grid grid-cols-2 gap-1 rounded-md border p-2">
               {state.activities.map((a) => (
                 <label key={a.id} className="flex items-center gap-2 text-sm">

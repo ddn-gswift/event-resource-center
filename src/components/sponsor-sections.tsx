@@ -6,7 +6,7 @@ import { ItemRows } from "@/components/item-rows";
 import { Included } from "@/components/included";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { formatDate, isOverdue, isPopUnlocked, nextMove } from "@/lib/rules";
+import { formatDate, isOverdue, isPopUnlocked } from "@/lib/rules";
 import { cn } from "@/lib/utils";
 import type { Sponsorship } from "@/lib/types";
 
@@ -29,14 +29,15 @@ export function SponsorSections({
   audience: "admin" | "sponsor";
   subtitle?: React.ReactNode;
 }) {
-  const { state } = useStore();
+  const { state, setRequiresPop } = useStore();
   const ev = state.events[0];
+  const requiresPop = sponsorships.some((s) => s.requiresPop);
   const ids = new Set(sponsorships.map((s) => s.id));
   const brandFiles = state.deliverables.filter((d) => d.sponsorLevel && ids.has(d.ownerId));
   const popDelivery = state.deliverables.filter((d) => d.type === "pop_report" && ids.has(d.ownerId));
   const popOpen = isPopUnlocked(ev);
   const greyed = audience === "sponsor" && !popOpen;
-  const areaName = (ownerId: string) => state.activities.find((a) => a.id === state.sponsorships.find((s) => s.id === ownerId)?.activityId)?.name;
+  const packageName = (ownerId: string) => state.packages.find((p) => p.id === state.sponsorships.find((s) => s.id === ownerId)?.packageId)?.name;
 
   return (
     <div className="space-y-4">
@@ -56,7 +57,6 @@ export function SponsorSections({
         const act = state.activities.find((a) => a.id === sh.activityId)!;
         const pk = state.packages.find((p) => p.id === sh.packageId);
         const items = itemsFor(state, sh.id).filter((d) => !d.sponsorLevel && d.type !== "pop_report");
-        const open = items.filter((d) => nextMove(d) === "participant").length;
         const overdue = items.filter((d) => isOverdue(d)).length;
         return (
           <Card key={sh.id} id={sh.id}>
@@ -69,10 +69,7 @@ export function SponsorSections({
                     {sh.onSiteContact && ` · On site: ${sh.onSiteContact}`}
                   </CardDescription>
                 </div>
-                <div className="flex gap-1">
-                  {overdue > 0 && <Badge variant="destructive">{overdue} overdue</Badge>}
-                  {audience === "sponsor" && open > 0 && <Badge variant="outline">{open} waiting on you</Badge>}
-                </div>
+                {audience === "admin" && overdue > 0 && <Badge variant="destructive">{overdue} overdue</Badge>}
               </div>
             </CardHeader>
             <CardContent className="space-y-4">
@@ -86,27 +83,37 @@ export function SponsorSections({
         );
       })}
 
-      {popDelivery.length > 0 && (
+      {(popDelivery.length > 0 || audience === "admin") && (
         <Card className={cn(greyed && "bg-muted/30")}>
           <CardHeader>
-            <CardTitle className={cn("flex items-center gap-2 text-xl", greyed && "text-muted-foreground")}>
-              {!popOpen && <LockIcon className="size-4" />}
-              Proof of performance
-            </CardTitle>
+            <div className="flex flex-wrap items-start justify-between gap-2">
+              <CardTitle className={cn("flex items-center gap-2 text-xl", greyed && "text-muted-foreground")}>
+                {!popOpen && requiresPop && <LockIcon className="size-4" />}
+                Proof of performance
+              </CardTitle>
+              {audience === "admin" && (
+                <label className="flex cursor-pointer items-center gap-2 rounded-md border px-3 py-1.5 text-sm">
+                  <input type="checkbox" checked={requiresPop} onChange={(e) => setRequiresPop(sponsor, e.target.checked)} />
+                  Requires POP
+                </label>
+              )}
+            </div>
             <CardDescription>
               {audience === "sponsor"
                 ? popOpen
                   ? "Photos and video from the show, for each package."
                   : `Opens after the show ends on ${formatDate(ev.endDate)}. We'll post photos and video for each package here.`
-                : popOpen
-                  ? "Post photos and video for each package, then send them."
-                  : `Upload any time. ${sponsor} can see these once the event is marked wrapped.`}
+                : !requiresPop
+                  ? "Not needed. Tick Requires POP to add a POP request to each package and a place to send photos and video."
+                  : popOpen
+                    ? "Post photos and video for each package, then send them."
+                    : `Upload any time. ${sponsor} can see these once the event is marked wrapped.`}
             </CardDescription>
           </CardHeader>
-          <CardContent>
+          <CardContent className={cn(popDelivery.length === 0 && "hidden")}>
             <div className={cn(greyed && "pointer-events-none opacity-60")} aria-disabled={greyed}>
               {/* Until it opens, sponsors see "After the show", whatever admins have already done. */}
-              <ItemRows items={greyed ? popDelivery.map((d) => ({ ...d, status: "not_started" as const, submissions: [] })) : popDelivery} sublabel={(d) => areaName(d.ownerId)} />
+              <ItemRows items={greyed ? popDelivery.map((d) => ({ ...d, status: "not_started" as const, submissions: [] })) : popDelivery} sublabel={(d) => packageName(d.ownerId)} />
             </div>
           </CardContent>
         </Card>

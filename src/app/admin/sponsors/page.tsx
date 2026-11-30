@@ -9,7 +9,7 @@ import { AddSponsorship } from "@/components/add-sponsorship";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
-import { isDone, isOverdue, nextMove } from "@/lib/rules";
+import { formatDate, isDone, isOverdue, isPopUnlocked, nextMove } from "@/lib/rules";
 
 function SponsorsHome() {
   const { state } = useStore();
@@ -28,10 +28,11 @@ function SponsorsHome() {
         description={`${groups.length} sponsors. ${totals.overdue} items overdue, ${totals.ddn} with DDN.`}
         actions={
           <Button onClick={() => setAdding(true)}>
-            <PlusIcon /> Add sponsorship
+            <PlusIcon /> Add package
           </Button>
         }
       />
+      <PopStrip />
       <div className="space-y-3">
         {groups.map((g) => {
           const done = g.items.filter(isDone).length;
@@ -75,6 +76,28 @@ function SponsorsHome() {
       </div>
       <AddSponsorship open={adding} onOpenChange={setAdding} />
     </>
+  );
+}
+
+/** The wrap switch sits with POP: until the event wraps, sponsors and speakers can't see their POP. */
+function PopStrip() {
+  const { state, setWrapped } = useStore();
+  const ev = state.events[0];
+  const open = isPopUnlocked(ev);
+  return (
+    <div className="bg-muted/40 mb-4 flex flex-wrap items-center justify-between gap-3 rounded-lg border px-4 py-3 text-sm">
+      <span>
+        <span className="font-medium">Proof of performance: </span>
+        {open
+          ? ev.wrapped
+            ? "the event is wrapped. Sponsors and speakers can see the POP you've sent."
+            : "the show is over. Sponsors and speakers can see the POP you've sent."
+          : `hidden from sponsors and speakers until the event wraps (${formatDate(ev.endDate)}). You can upload any time.`}
+      </span>
+      <Button variant={ev.wrapped ? "outline" : "default"} size="sm" onClick={() => setWrapped(!ev.wrapped)}>
+        {ev.wrapped ? "Undo wrap" : "Mark event wrapped"}
+      </Button>
+    </div>
   );
 }
 

@@ -26,7 +26,7 @@ export function AddSponsorship({ open, onOpenChange, sponsorName = "" }: { open:
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>Add a sold sponsorship</DialogTitle>
+          <DialogTitle>Add a package</DialogTitle>
           <DialogDescription>The package sets what they get, what they owe and the due dates. Every contact sees the same page.</DialogDescription>
         </DialogHeader>
         <form

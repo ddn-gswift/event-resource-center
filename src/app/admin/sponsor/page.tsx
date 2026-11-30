@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useSearchParams } from "next/navigation";
 import { PlusIcon } from "lucide-react";
 import { sponsorGroups, useStore } from "@/lib/store";
 import { RequireRole } from "@/components/app-shell";
@@ -12,8 +12,7 @@ import { Button } from "@/components/ui/button";
 import { isDone, isOverdue, nextMove } from "@/lib/rules";
 
 function SponsorDetail() {
-  const { state, canSwitch, switchTo, setRequiresPop } = useStore();
-  const router = useRouter();
+  const { state } = useStore();
   const name = useSearchParams().get("s") ?? "";
   const g = sponsorGroups(state).find((x) => x.sponsor === name);
   const [adding, setAdding] = React.useState(false);
@@ -32,10 +31,6 @@ function SponsorDetail() {
           ← Sponsors
         </Link>
         <div className="flex flex-wrap items-center gap-2">
-          <label className="flex cursor-pointer items-center gap-2 rounded-md border px-3 py-1.5 text-sm">
-            <input type="checkbox" checked={g.sponsorships.some((s) => s.requiresPop)} onChange={(e) => setRequiresPop(g.sponsor, e.target.checked)} />
-            Requires proof of performance
-          </label>
           <Button variant="outline" size="sm" onClick={() => setAdding(true)}>
             <PlusIcon /> Add package
           </Button>
@@ -54,17 +49,6 @@ function SponsorDetail() {
               {contacts.map((p) => (
                 <span key={p.id}>
                   {p.name} · {p.email}
-                  {canSwitch && (
-                    <button
-                      className="ml-2 text-xs underline underline-offset-2"
-                      onClick={() => {
-                        switchTo(p.id);
-                        router.push("/portal/");
-                      }}
-                    >
-                      View as
-                    </button>
-                  )}
                 </span>
               ))}
             </span>

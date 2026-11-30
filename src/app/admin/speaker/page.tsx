@@ -2,18 +2,16 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useSearchParams } from "next/navigation";
 import { deliverablesFor, personName, useStore } from "@/lib/store";
 import { PageHeader, RequireRole } from "@/components/app-shell";
 import { GROUP_LABEL } from "@/components/add-person";
 import { SessionSection } from "@/components/session-sections";
-import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
-import { formatDate, isDone, isOverdue, nextMove } from "@/lib/rules";
+import { isDone, isOverdue, nextMove } from "@/lib/rules";
 
 function SpeakerDetail() {
-  const { state, canSwitch, switchTo } = useStore();
-  const router = useRouter();
+  const { state } = useStore();
   const id = useSearchParams().get("id");
   const p = state.participants.find((x) => x.id === id && x.role === "speaker");
   if (!p) return <p className="text-muted-foreground">Speaker not found. <Link className="underline" href="/admin/speakers/">Back to speakers</Link></p>;
@@ -31,19 +29,6 @@ function SpeakerDetail() {
         <PageHeader
           title={p.name}
           description={`${p.title}, ${p.company} · ${items.filter(isDone).length} of ${items.length} approved · ${items.filter((d) => isOverdue(d)).length} overdue · ${items.filter((d) => nextMove(d) === "ddn").length} with DDN`}
-          actions={
-            canSwitch && (
-              <Button
-                variant="outline"
-                onClick={() => {
-                  switchTo(p.id);
-                  router.push("/portal/");
-                }}
-              >
-                View as {p.name.split(" ")[0]}
-              </Button>
-            )
-          }
         />
       </div>
       <div className="mb-6 flex flex-wrap gap-x-6 gap-y-1 text-sm">
@@ -58,10 +43,7 @@ function SpeakerDetail() {
         <Card>
           <CardContent className="divide-y">
             {sessions.map((s) => (
-              <div key={s.id} className="pt-6 first:pt-0">
-                <p className="text-muted-foreground mb-2 text-sm font-medium">{formatDate(s.date, { weekday: "long", month: "long", day: "numeric" })}</p>
-                <SessionSection session={s} audience="admin" viewerId={p.id} />
-              </div>
+              <SessionSection key={s.id} session={s} audience="admin" viewerId={p.id} />
             ))}
           </CardContent>
         </Card>

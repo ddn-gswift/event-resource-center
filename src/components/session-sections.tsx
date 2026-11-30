@@ -48,9 +48,9 @@ export function SessionSection({
           <div className="flex flex-wrap items-center gap-2">
             <Badge variant="secondary">{act.name}</Badge>
             <span className="text-muted-foreground text-sm">
-              {formatTime(session.start)} to {formatTime(session.end)} · {session.place}
+              {formatDate(session.date)} · {formatTime(session.start)} to {formatTime(session.end)} {ev.timezoneLabel} · {session.place}
             </span>
-            {overdue > 0 && <Badge variant="destructive">{overdue} overdue</Badge>}
+            {audience === "admin" && overdue > 0 && <Badge variant="destructive">{overdue} overdue</Badge>}
           </div>
           <h3 className="text-xl font-semibold">{session.title}</h3>
           <p className="text-sm">

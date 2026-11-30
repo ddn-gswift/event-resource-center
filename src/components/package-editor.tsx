@@ -14,13 +14,13 @@ export { canEditPackage } from "@/lib/rules";
 import type { DeadlineKey, DeliverableType, KitSlot, PackageItem, PackageTemplate } from "@/lib/types";
 
 export const DEADLINE_LABEL: Record<DeadlineKey, string> = {
-  print: "Print",
-  proof: "Proof approval",
-  speaker_profile: "Speaker profile",
-  pop: "POP request",
-  digital: "Digital",
-  deck: "Presentation",
-  pop_delivery: "POP delivery (after show)",
+  print: "Brand files and print",
+  proof: "Proof approvals",
+  speaker_profile: "Speaker profiles",
+  pop: "POP requests",
+  digital: "Loops and demo setup",
+  deck: "Presentations",
+  pop_delivery: "POP delivery (after the show)",
 };
 
 const SPONSOR_TYPES: DeliverableType[] = ["brand_kit", "demo_content", "video_loop", "artwork", "proof", "brand_guidelines", "logo_full", "logo_knockout"];
@@ -44,7 +44,7 @@ export function PackageEditor({ open, onOpenChange, initial, kind }: { open: boo
           <DialogDescription>
             {kind === "sponsor"
               ? "What the sponsor gets, and their tasks. Sponsors already on this package get any new tasks. Removing an item leaves it in place for them."
-              : "What a speaker gets for this activity, and their tasks. Existing sessions get any new tasks. Removing an item leaves it in place for them."}
+              : "What a speaker gets at this location, and their tasks. Existing sessions get any new tasks. Removing an item leaves it in place for them."}
           </DialogDescription>
         </DialogHeader>
         <PackageForm initial={initial} kind={kind} onDone={() => onOpenChange(false)} />
@@ -98,7 +98,7 @@ function PackageForm({ initial, kind, onDone }: { initial?: PackageTemplate; kin
           <Input id="pk-name" required value={name} onChange={(e) => setName(e.target.value)} />
         </div>
         <div className="space-y-1.5">
-          <Label htmlFor="pk-activity">Activity</Label>
+          <Label htmlFor="pk-activity">Location</Label>
           <NativeSelect id="pk-activity" value={activityId} onChange={(e) => setActivityId(e.target.value)} disabled={!!initial}>
             {activities.map((a) => (
               <option key={a.id} value={a.id}>
@@ -106,7 +106,7 @@ function PackageForm({ initial, kind, onDone }: { initial?: PackageTemplate; kin
               </option>
             ))}
           </NativeSelect>
-          {clash && <p className="text-destructive text-xs">This activity already has a speaker package. Edit that one instead.</p>}
+          {clash && <p className="text-destructive text-xs">This location already has a speaker package. Edit that one instead.</p>}
         </div>
       </div>
 

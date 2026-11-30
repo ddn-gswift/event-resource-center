@@ -8,9 +8,9 @@ import { RequireRole, PageHeader } from "@/components/app-shell";
 import { SponsorSections } from "@/components/sponsor-sections";
 import { SessionSection } from "@/components/session-sections";
 import { SpeakerAgenda } from "@/components/speaker-agenda";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent } from "@/components/ui/card";
 import { Alert, AlertDescription } from "@/components/ui/alert";
-import { dueLabel, formatDate, isOverdue, nextMove } from "@/lib/rules";
+import { dueLabel, isOverdue, nextMove } from "@/lib/rules";
 import type { Participant } from "@/lib/types";
 
 function Portal() {
@@ -52,8 +52,8 @@ function Portal() {
         title={`Hi ${viewer.name.split(" ")[0]}`}
         description={
           open.length === 0
-            ? "Nothing is waiting on you right now."
-            : `${open.length} item${open.length === 1 ? "" : "s"} waiting on you${overdue.length ? `, ${overdue.length} overdue` : ""}. Next due: ${nearest.label}, ${formatDate(nearest.dueDate)} (${dueLabel(nearest.dueDate).toLowerCase()}).`
+            ? "You're all done for now."
+            : `${open.length} to do${overdue.length ? `, ${overdue.length} overdue` : ""}. Next up: ${nearest.label}, ${dueLabel(nearest.dueDate).toLowerCase()}.`
         }
       />
 
@@ -69,22 +69,13 @@ function Portal() {
         />
       ))}
 
-      {sessions.length > 0 && (
-        <Card>
-          <CardHeader>
-            <CardTitle className="text-xl">Your session{sessions.length > 1 ? "s" : ""}</CardTitle>
-            <CardDescription>Times are {state.events[0].timezoneLabel}.</CardDescription>
-          </CardHeader>
-          <CardContent className="divide-y">
-            {sessions.map((s) => (
-              <div key={s.id} className="pt-6 first:pt-0">
-                <p className="text-muted-foreground mb-2 text-sm font-medium">{formatDate(s.date, { weekday: "long", month: "long", day: "numeric" })}</p>
-                <SessionSection session={s} audience="speaker" viewerId={viewer.id} />
-              </div>
-            ))}
+      {sessions.map((s) => (
+        <Card key={s.id}>
+          <CardContent>
+            <SessionSection session={s} audience="speaker" viewerId={viewer.id} />
           </CardContent>
         </Card>
-      )}
+      ))}
 
       {sessions.length > 0 && <SpeakerAgenda viewer={viewer} />}
     </div>
