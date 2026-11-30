@@ -27,6 +27,7 @@ function make(ctx: Ctx, id: string, owner: { type: Deliverable["ownerType"]; id:
     participantId,
     type: it.type,
     label: it.label,
+    deadline: it.deadline,
     dueDate: it.deadline === "pop_delivery" ? addDays(ev.endDate, ev.defaultDeadlines.pop_delivery) : addDays(ev.startDate, -ev.defaultDeadlines[it.deadline]),
     status: "not_started",
     reviewerId,
@@ -42,7 +43,8 @@ function make(ctx: Ctx, id: string, owner: { type: Deliverable["ownerType"]; id:
 /** Items a session owes, from its activity's speaker package. Per-speaker items are owed once per speaker, across sessions. */
 export function sessionItems(ctx: Ctx, session: Session, nextId: MakeId, onlyItems?: PackageItem[]): Deliverable[] {
   const pk = speakerPackageFor(ctx, session.activityId);
-  const items = onlyItems ?? pk?.deliverables ?? [{ type: "deck", label: "Deck", deadline: "deck", per: "session" } as PackageItem];
+  const base = onlyItems ?? pk?.deliverables ?? [{ type: "deck", label: "Presentation", deadline: "deck", per: "session" } as PackageItem];
+  const items = session.requiresPop && !onlyItems ? [...base, ...POP_ITEMS] : base;
   const brand = reviewerFor(ctx);
   const lead = ctx.participants.find((p) => p.id === session.speakerIds[0]);
   const out: Deliverable[] = [];
@@ -65,15 +67,19 @@ export function sessionItems(ctx: Ctx, session: Session, nextId: MakeId, onlyIte
   return out;
 }
 
-/** Added to a sponsor tagged "requires POP": one short request before the show, one delivery after. */
+/** Added to each package of a sponsor tagged "requires POP", and to sessions that need it: a request before the show, a delivery after. */
 export const POP_ITEMS: PackageItem[] = [
   {
     type: "pop_form",
     label: "POP request",
     deadline: "pop",
-    guidelines: ["One or two lines is plenty. For example: wide shot of the demo station with visitors, and a close-up of the panel."],
+    per: "session",
+    guidelines: [
+      "One or two lines is usually enough. For example: a wide shot of the station with visitors, and a close-up of the panel.",
+      "Some partners need proof of something exact, like a slide being shown or a line being said on stage. Paste the exact slide name or wording so we capture it.",
+    ],
   },
-  { type: "pop_report", label: "Proof of performance", deadline: "pop_delivery" },
+  { type: "pop_report", label: "Proof of performance", deadline: "pop_delivery", per: "session" },
 ];
 
 /** Items a sponsorship owes. Brand files and POP are owed once per sponsor, across areas. */

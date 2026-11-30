@@ -17,7 +17,7 @@ import type {
   SubmissionContent,
 } from "./types";
 
-export const STATE_VERSION = 9;
+export const STATE_VERSION = 10;
 
 const basePath = process.env.NEXT_PUBLIC_BASE_PATH || "";
 
@@ -144,7 +144,7 @@ export function buildSeed(): AppState {
   const sessions: Session[] = [
     { id: "s_conv1", eventId: ev.id, activityId: "a_lightning", title: "Infinia in production", date: S, start: "13:30", end: "13:40", place: "Revel Motor Row, main stage", speakerIds: ["sp_natarajan"] },
     { id: "s_conv2", eventId: ev.id, activityId: "a_lightning", title: "Scaling inference data at Helix Data", date: S, start: "13:45", end: "13:55", place: "Revel Motor Row, main stage", speakerIds: ["sp_ruiz"] },
-    { id: "s_th1", eventId: ev.id, activityId: "a_theater", title: "Stratus Cloud and DDN: managed parallel file systems for AI", date: addDays(S, 1), start: "10:30", end: "10:50", place: "Booth 4211 theater", speakerIds: ["sp_whitfield"] },
+    { id: "s_th1", eventId: ev.id, activityId: "a_theater", title: "Stratus Cloud and DDN: managed parallel file systems for AI", date: addDays(S, 1), start: "10:30", end: "10:50", place: "Booth 4211 theater", speakerIds: ["sp_whitfield"], requiresPop: true },
     { id: "s_th2", eventId: ev.id, activityId: "a_theater", title: "EXA7: what's new", date: addDays(S, 1), start: "13:00", end: "13:20", place: "Booth 4211 theater", speakerIds: ["sp_holt"] },
     { id: "s_th3", eventId: ev.id, activityId: "a_theater", title: "Feeding the GPUs: training at scale", date: addDays(S, 1), start: "14:30", end: "14:50", place: "Booth 4211 theater", speakerIds: ["sp_osei"] },
     { id: "s_th4", eventId: ev.id, activityId: "a_theater", title: "Research data pipelines at Northfield", date: addDays(S, 2), start: "11:00", end: "11:20", place: "Booth 4211 theater", speakerIds: ["sp_becker"] },
@@ -340,7 +340,7 @@ export function buildSeed(): AppState {
   submit(d, "sc_chen", { kind: "link", url: "https://box.example.com/vector-compute-brand" }, ago(12), false, "guidelines");
   status(d, "approved", "p_admin_brand", ago(11), "Current marks. Good.");
   d = find("sh_vector_prom", "pop_form");
-  submit(d, "sc_chen", { kind: "form", fields: { Request: "Wide shot of the Promenade with our table busy, and a close-up of the pull-up." } }, ago(4));
+  submit(d, "sc_chen", { kind: "form", fields: { Request: "A wide shot of our Promenade table with people at it. We also need the Convergence screen showing our 'Accelerated by Vector Compute' slide, and the host saying \"Partner Promenade, accelerated by Vector Compute\" in the welcome. Those exact words are in our contract." } }, ago(4));
   status(d, "approved", "p_admin_events", ago(3));
 
   // Contoso: brand files in, waiting on review

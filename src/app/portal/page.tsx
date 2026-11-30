@@ -7,6 +7,7 @@ import { deliverablesFor, sponsorGroups, useStore } from "@/lib/store";
 import { RequireRole, PageHeader } from "@/components/app-shell";
 import { SponsorSections } from "@/components/sponsor-sections";
 import { SessionSection } from "@/components/session-sections";
+import { SpeakerAgenda } from "@/components/speaker-agenda";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { dueLabel, formatDate, isOverdue, nextMove } from "@/lib/rules";
@@ -57,17 +58,15 @@ function Portal() {
       />
 
       {groups.map((g) => (
-        <Card key={g.sponsor}>
-          <CardHeader>
-            <CardTitle className="text-xl">{g.sponsor}</CardTitle>
-            <CardDescription>
-              What you've booked, and your tasks for each area. {g.contactIds.length > 1 ? `${g.contactIds.map((id) => state.participants.find((p) => p.id === id)?.name).join(" and ")} both see this page.` : ""}
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            <SponsorSections sponsorships={g.sponsorships} audience="sponsor" />
-          </CardContent>
-        </Card>
+        <SponsorSections
+          key={g.sponsor}
+          sponsor={g.sponsor}
+          sponsorships={g.sponsorships}
+          audience="sponsor"
+          subtitle={
+            g.contactIds.length > 1 ? `${g.contactIds.map((id) => state.participants.find((p) => p.id === id)?.name).join(" and ")} both see this page.` : undefined
+          }
+        />
       ))}
 
       {sessions.length > 0 && (
@@ -86,6 +85,8 @@ function Portal() {
           </CardContent>
         </Card>
       )}
+
+      {sessions.length > 0 && <SpeakerAgenda viewer={viewer} />}
     </div>
   );
 }

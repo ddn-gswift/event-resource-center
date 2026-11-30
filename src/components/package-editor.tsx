@@ -17,9 +17,9 @@ export const DEADLINE_LABEL: Record<DeadlineKey, string> = {
   print: "Print",
   proof: "Proof approval",
   speaker_profile: "Speaker profile",
-  pop: "POP form",
+  pop: "POP request",
   digital: "Digital",
-  deck: "Deck",
+  deck: "Presentation",
   pop_delivery: "POP delivery (after show)",
 };
 

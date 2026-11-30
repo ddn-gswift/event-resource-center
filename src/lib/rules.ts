@@ -124,7 +124,13 @@ export const TYPE_INFO: Record<DeliverableType, TypeInfo> = {
     maxBytes: 4096 * MB,
     rules: "Photos and video from the show, posted by DDN after the event.",
   },
-  pop_form: { label: "POP request", input: "form", formats: [], maxBytes: 0, rules: "Tell us what you need to see after the show. We'll shoot it." },
+  pop_form: {
+    label: "POP request",
+    input: "form",
+    formats: [],
+    maxBytes: 0,
+    rules: "Tell us what you need as proof after the show. If you need something specific captured, like a slide on screen or exact words said on stage, give us the exact slide or wording.",
+  },
 };
 
 /** Sponsor admins edit sponsor packages, speaker admins edit speaker packages. "All" admins edit both. */
@@ -140,7 +146,7 @@ export function isSuperAdmin(me: Participant | null) {
 }
 
 /** Asked once per sponsor, across all its areas. */
-export const SPONSOR_LEVEL_TYPES: DeliverableType[] = ["brand_kit", "logo_full", "logo_knockout", "brand_guidelines", "pop_form", "pop_report"];
+export const SPONSOR_LEVEL_TYPES: DeliverableType[] = ["brand_kit", "logo_full", "logo_knockout", "brand_guidelines"];
 
 /** Each kit slot is checked with the rules of the matching single-file type. */
 export const KIT_SLOTS: Record<KitSlot, { label: string; checkAs: DeliverableType; allowLink: boolean }> = {

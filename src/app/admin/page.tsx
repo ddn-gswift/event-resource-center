@@ -55,7 +55,7 @@ function Agenda() {
   const editInitial = React.useMemo<Draft>(
     () =>
       editing
-        ? { title: editing.title, activityId: editing.activityId, date: editing.date, start: editing.start, end: editing.end, place: editing.place, speakerIds: editing.speakerIds }
+        ? { title: editing.title, activityId: editing.activityId, date: editing.date, start: editing.start, end: editing.end, place: editing.place, speakerIds: editing.speakerIds, requiresPop: editing.requiresPop }
         : blank,
     [editing, blank]
   );
@@ -127,6 +127,7 @@ function Agenda() {
         open={!!editing}
         onOpenChange={(v) => !v && setEditing(null)}
         initial={editInitial}
+        sessionId={editing?.id}
         onSave={(d) => editing && store.updateSession(editing.id, d)}
       />
       {block && <BlockDialog key={JSON.stringify(block)} ids={block.ids} initial={block.b} onClose={() => setBlock(null)} />}

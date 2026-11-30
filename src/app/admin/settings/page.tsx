@@ -12,12 +12,13 @@ import { Card } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { canEditPackage, formatDate, formatDateTime, isOverdue, isPopUnlocked, isSuperAdmin, KIT_SLOTS, nextMove } from "@/lib/rules";
+import { addDays, canEditPackage, formatDate, formatDateTime, isOverdue, isPopUnlocked, isSuperAdmin, KIT_SLOTS, nextMove } from "@/lib/rules";
+import { NativeSelect } from "@/components/ui/native-select";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { DEADLINE_LABEL, PackageEditor } from "@/components/package-editor";
 import { Included } from "@/components/included";
-import type { PackageTemplate, Role } from "@/lib/types";
+import type { DeadlineKey, PackageTemplate, Role } from "@/lib/types";
 
 function Directory() {
   const store = useStore();
@@ -320,6 +321,78 @@ function EventDetails() {
         <p className="text-muted-foreground text-xs">Changing the show dates doesn&apos;t move existing sessions or due dates. Edit those on the Agenda and on each task.</p>
         <Button type="submit">{saved ? "Saved" : "Save event details"}</Button>
       </form>
+      <AddLocation />
+    </Card>
+  );
+}
+
+function AddLocation() {
+  const { addActivity } = useStore();
+  const [f, setF] = React.useState({ name: "", place: "", usedBy: "Speakers", where: "Booth" as "Booth" | "Off floor" });
+  return (
+    <form
+      className="space-y-2 border-t pt-4"
+      onSubmit={(e) => {
+        e.preventDefault();
+        addActivity({ name: f.name.trim(), place: f.place.trim(), usedBy: f.usedBy, where: f.where });
+        setF({ ...f, name: "", place: "" });
+      }}
+    >
+      <p className="text-sm font-medium">Add a location</p>
+      <div className="grid gap-2 sm:grid-cols-[1fr_1.4fr_10rem_9rem_auto]">
+        <Input aria-label="Name" required placeholder="Name, like Customer Lounge" value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} />
+        <Input aria-label="Where" required placeholder="Where, like Booth 4211, back wall" value={f.place} onChange={(e) => setF({ ...f, place: e.target.value })} />
+        <NativeSelect aria-label="Used by" value={f.usedBy} onChange={(e) => setF({ ...f, usedBy: e.target.value })}>
+          <option value="Speakers">Speakers</option>
+          <option value="Sponsors">Sponsors</option>
+          <option value="Speakers, sponsors">Both</option>
+        </NativeSelect>
+        <NativeSelect aria-label="On or off floor" value={f.where} onChange={(e) => setF({ ...f, where: e.target.value as "Booth" | "Off floor" })}>
+          <option value="Booth">Booth</option>
+          <option value="Off floor">Off floor</option>
+        </NativeSelect>
+        <Button type="submit" variant="outline">
+          Add
+        </Button>
+      </div>
+    </form>
+  );
+}
+
+/** Pick the date each kind of task is due. Days before the show are worked out. Tasks nobody moved by hand follow. */
+function DefaultDueDates() {
+  const { state, me, setDefaultDeadline } = useStore();
+  const ev = state.events[0];
+  const can = isSuperAdmin(me);
+  const keys = Object.keys(DEADLINE_LABEL) as DeadlineKey[];
+  const dateFor = (k: DeadlineKey) => (k === "pop_delivery" ? addDays(ev.endDate, ev.defaultDeadlines[k]) : addDays(ev.startDate, -ev.defaultDeadlines[k]));
+  return (
+    <Card className="gap-3 px-6 md:col-span-2">
+      <div>
+        <p className="font-semibold">Default due dates</p>
+        <p className="text-muted-foreground text-sm">
+          {can ? "Pick a date for each. Tasks on that default move with it, unless someone set their date by hand." : "Only super admins can change these."}
+        </p>
+      </div>
+      <ul className="text-sm">
+        {keys.map((k) => {
+          const count = state.deliverables.filter((d) => d.deadline === k && !d.dueOverridden).length;
+          const days = ev.defaultDeadlines[k];
+          return (
+            <li key={k} className="grid items-center gap-2 border-t py-2 sm:grid-cols-[12rem_11rem_1fr]">
+              <span>{DEADLINE_LABEL[k]}</span>
+              {can ? (
+                <Input type="date" aria-label={`${DEADLINE_LABEL[k]} due date`} value={dateFor(k)} onChange={(e) => e.target.value && setDefaultDeadline(k, e.target.value)} />
+              ) : (
+                <span>{formatDate(dateFor(k))}</span>
+              )}
+              <span className="text-muted-foreground">
+                {k === "pop_delivery" ? `${days} days after the show` : `${days} days before the show`} · {count} task{count === 1 ? "" : "s"}
+              </span>
+            </li>
+          );
+        })}
+      </ul>
     </Card>
   );
 }
@@ -344,19 +417,7 @@ function EventSettings() {
           </Button>
         </div>
       </Card>
-      <Card className="gap-3 px-6 md:col-span-2">
-        <p className="font-semibold">Default due dates</p>
-        <ul className="grid gap-x-8 text-sm sm:grid-cols-2">
-          {(Object.keys(DEADLINE_LABEL) as (keyof typeof DEADLINE_LABEL)[]).map((k) => (
-            <li key={k} className="flex justify-between border-t py-1.5">
-              <span>{DEADLINE_LABEL[k]}</span>
-              <span className="text-muted-foreground">
-                {k === "pop_delivery" ? `${ev.defaultDeadlines[k]} days after the show` : `${ev.defaultDeadlines[k]} days before the show`}
-              </span>
-            </li>
-          ))}
-        </ul>
-      </Card>
+      <DefaultDueDates />
     </div>
   );
 }

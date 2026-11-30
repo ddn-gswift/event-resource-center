@@ -7,7 +7,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { NativeSelect } from "@/components/ui/native-select";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { describeContent, STATUS_LABEL } from "@/lib/rules";
+import { describeContent, formatTime, STATUS_LABEL } from "@/lib/rules";
 import type { AppState, Session } from "@/lib/types";
 
 export function toCSV(state: AppState) {
@@ -48,7 +48,26 @@ export function download(name: string, text: string) {
 
 export type Draft = Omit<Session, "id" | "eventId">;
 
-export function SessionDialog({ open, onOpenChange, initial, onSave, title }: { open: boolean; onOpenChange: (v: boolean) => void; initial: Draft; onSave: (d: Draft) => void; title: string }) {
+/** Sessions in the same location whose times overlap this one. */
+export function overlaps(sessions: Session[], draft: Draft, ignoreId?: string) {
+  return sessions.filter((s) => s.id !== ignoreId && s.activityId === draft.activityId && s.date === draft.date && draft.start < s.end && s.start < draft.end);
+}
+
+export function SessionDialog({
+  open,
+  onOpenChange,
+  initial,
+  onSave,
+  title,
+  sessionId,
+}: {
+  open: boolean;
+  onOpenChange: (v: boolean) => void;
+  initial: Draft;
+  onSave: (d: Draft) => void;
+  title: string;
+  sessionId?: string;
+}) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent>
@@ -58,6 +77,7 @@ export function SessionDialog({ open, onOpenChange, initial, onSave, title }: { 
         </DialogHeader>
         {/* Content unmounts on close, so the form starts fresh from `initial` each time it opens. */}
         <SessionForm
+          sessionId={sessionId}
           initial={initial}
           onSave={(d) => {
             onSave(d);
@@ -69,17 +89,19 @@ export function SessionDialog({ open, onOpenChange, initial, onSave, title }: { 
   );
 }
 
-function SessionForm({ initial, onSave }: { initial: Draft; onSave: (d: Draft) => void }) {
+function SessionForm({ initial, onSave, sessionId }: { initial: Draft; onSave: (d: Draft) => void; sessionId?: string }) {
   const { state } = useStore();
   const [draft, setDraft] = React.useState<Draft>(initial);
   const speakers = state.participants.filter((p) => p.role === "speaker");
   const set = <K extends keyof Draft>(k: K, v: Draft[K]) => setDraft((d) => ({ ...d, [k]: v }));
+  const clash = overlaps(state.sessions, draft, sessionId);
 
   return (
         <form
           className="space-y-3"
           onSubmit={(e) => {
             e.preventDefault();
+            if (draft.end <= draft.start || clash.length) return;
             onSave(draft);
           }}
         >
@@ -135,8 +157,18 @@ function SessionForm({ initial, onSave }: { initial: Draft; onSave: (d: Draft) =
               Add a new speaker first with Add speaker.
             </p>
           </fieldset>
+          <label className="flex items-center gap-2 text-sm">
+            <input type="checkbox" checked={!!draft.requiresPop} onChange={(e) => set("requiresPop", e.target.checked)} />
+            Requires proof of performance
+          </label>
+          {draft.end <= draft.start && <p className="text-destructive text-sm">The end time needs to be after the start time.</p>}
+          {clash.length > 0 && (
+            <p className="text-destructive text-sm">
+              This overlaps {clash.map((c) => `"${c.title}" (${formatTime(c.start)} to ${formatTime(c.end)})`).join(" and ")} in the same location. Change the time or the location.
+            </p>
+          )}
           <DialogFooter>
-            <Button type="submit" disabled={draft.speakerIds.length === 0}>
+            <Button type="submit" disabled={draft.speakerIds.length === 0 || draft.end <= draft.start || clash.length > 0}>
               Save
             </Button>
           </DialogFooter>

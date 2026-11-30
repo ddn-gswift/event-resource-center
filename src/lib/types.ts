@@ -104,6 +104,8 @@ export interface Session {
   end: string;
   place: string;
   speakerIds: string[];
+  /** This speaker slot needs proof of performance (photos, recording) sent after the show. */
+  requiresPop?: boolean;
 }
 
 export type DeadlineKey = keyof EventRecord["defaultDeadlines"];
@@ -194,6 +196,10 @@ export interface Deliverable {
   type: DeliverableType;
   label: string;
   dueDate: string; // YYYY-MM-DD
+  /** Which default deadline this came from, so changing the default can move it. */
+  deadline?: DeadlineKey;
+  /** Set when an admin picks a due date by hand. Default changes then leave it alone. */
+  dueOverridden?: boolean;
   status: Status;
   reviewerId?: string;
   formats?: string[];

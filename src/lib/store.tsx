@@ -2,10 +2,10 @@
 
 import * as React from "react";
 import { buildSeed, STATE_VERSION } from "./seed";
-import { canEditPackage, isComplete, isSuperAdmin, KIT_SLOTS, today } from "./rules";
+import { canEditPackage, daysBetween, isComplete, isSuperAdmin, KIT_SLOTS, today } from "./rules";
 import { clearFiles, deleteFile, putFile } from "./files";
 import { itemsAddedByPackage, POP_ITEMS, sessionItems, sponsorshipItems } from "./generate";
-import type { Activity, AppState, Deliverable, EventRecord, KitSlot, PackageTemplate, Participant, ScheduleBlock, Session, Sponsorship, Status, SubmissionContent } from "./types";
+import type { Activity, AppState, DeadlineKey, Deliverable, EventRecord, KitSlot, PackageTemplate, Participant, ScheduleBlock, Session, Sponsorship, Status, SubmissionContent } from "./types";
 
 // Mock backend. Everything lives in this browser's localStorage. Each action
 // here maps to one future Supabase call (insert, update, storage upload,
@@ -50,6 +50,9 @@ interface Store {
   updateActivity: (id: string, patch: Partial<Pick<Activity, "name" | "place">>) => void;
   saveBlock: (activityIds: string[], block: ScheduleBlock, previous?: ScheduleBlock) => void;
   deleteBlock: (activityIds: string[], block: ScheduleBlock) => void;
+  /** Set a default due date by picking the date. Moves every item on that default that nobody changed by hand. */
+  setDefaultDeadline: (key: DeadlineKey, date: string) => void;
+  addActivity: (input: Pick<Activity, "name" | "place" | "usedBy" | "where">) => void;
   deliverPop: (deliverableId: string) => void;
   postProof: (deliverableId: string, content: SubmissionContent, note?: string, file?: File) => void;
   setStatus: (deliverableId: string, status: Status, comment?: string) => void;
@@ -205,6 +208,14 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     updateSession(id, patch) {
       update((s) => {
         const before = s.sessions.find((x) => x.id === id);
+        let deliverables = s.deliverables;
+        if (before && patch.requiresPop !== undefined && !!patch.requiresPop !== !!before.requiresPop) {
+          const after = { ...before, ...patch };
+          deliverables = patch.requiresPop
+            ? [...deliverables, ...sessionItems({ ...s, sessions: s.sessions.map((x) => (x.id === id ? after : x)) }, after, () => uid("d"), POP_ITEMS)]
+            : deliverables.filter((d) => !(d.ownerId === id && (d.type === "pop_form" || d.type === "pop_report") && d.submissions.length === 0 && d.comments.length === 0));
+          s = { ...s, deliverables };
+        }
         const changes = before
           ? Object.entries(patch)
               .filter(([k, v]) => JSON.stringify(before[k as keyof Session]) !== JSON.stringify(v))
@@ -232,8 +243,9 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         const ids = new Set(mine.map((x) => x.id));
         const sponsorships = s.sponsorships.map((x) => (ids.has(x.id) ? { ...x, requiresPop: on } : x));
         let deliverables = s.deliverables;
-        if (on && mine[0]) {
-          deliverables = [...deliverables, ...sponsorshipItems({ ...s, sponsorships }, { ...mine[0], requiresPop: on }, () => uid("d"), POP_ITEMS)];
+        if (on) {
+          // A POP request and a POP delivery for each package this sponsor bought.
+          for (const sh of mine) deliverables = [...deliverables, ...sponsorshipItems({ ...s, sponsorships, deliverables }, { ...sh, requiresPop: on }, () => uid("d"), POP_ITEMS)];
         } else {
           // Remove POP items nobody has touched. Anything with files or comments stays.
           deliverables = deliverables.filter((d) => !(ids.has(d.ownerId) && (d.type === "pop_form" || d.type === "pop_report") && d.submissions.length === 0 && d.comments.length === 0));
@@ -301,11 +313,30 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         )
       );
     },
+    setDefaultDeadline(key, date) {
+      if (!isSuperAdmin(me)) return;
+      update((s) => {
+        const ev = s.events[0];
+        const days = key === "pop_delivery" ? daysBetween(ev.endDate, date) : daysBetween(date, ev.startDate);
+        const events = s.events.map((e, i) => (i === 0 ? { ...e, defaultDeadlines: { ...e.defaultDeadlines, [key]: days } } : e));
+        let moved = 0;
+        const deliverables = s.deliverables.map((d) => {
+          if (d.deadline !== key || d.dueOverridden || d.dueDate === date) return d;
+          moved++;
+          return { ...d, dueDate: date };
+        });
+        return logEntry({ ...s, events, deliverables }, `Changed the default ${key.replace("_", " ")} due date`, undefined, `${date}. ${moved} item${moved === 1 ? "" : "s"} moved.`);
+      });
+    },
+    addActivity(input) {
+      if (!isSuperAdmin(me)) return;
+      update((s) => logEntry({ ...s, activities: [...s.activities, { ...input, id: uid("a"), eventId: s.events[0].id, guidelines: [] }] }, `Added location "${input.name}"`, undefined, input.place));
+    },
     setWrapped(wrapped) {
       update((s) => logEntry({ ...s, events: s.events.map((e, i) => (i === 0 ? { ...e, wrapped } : e)) }, wrapped ? "Marked the event wrapped. POP delivery open." : "Reopened the event. POP delivery locked."));
     },
     deliverPop(id) {
-      update((s) => logEntry(patchDeliverable(s, id, (d) => ({ ...d, status: "delivered" })), "Sent proof of performance to the sponsor", id));
+      update((s) => logEntry(patchDeliverable(s, id, (d) => ({ ...d, status: "delivered" })), "Sent proof of performance", id));
     },
 
     submit(id, content, note, slot, file) {
@@ -394,7 +425,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       update((s) => logEntry(s, action, deliverableId, detail));
     },
     setDueDate(id, date) {
-      update((s) => logEntry(patchDeliverable(s, id, (d) => ({ ...d, dueDate: date, reopened: date >= today() ? false : d.reopened })), "Changed due date", id, date));
+      update((s) => logEntry(patchDeliverable(s, id, (d) => ({ ...d, dueDate: date, dueOverridden: true, reopened: date >= today() ? false : d.reopened })), "Changed due date", id, date));
     },
   };
 

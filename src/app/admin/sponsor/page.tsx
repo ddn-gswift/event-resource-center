@@ -5,11 +5,10 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { PlusIcon } from "lucide-react";
 import { sponsorGroups, useStore } from "@/lib/store";
-import { PageHeader, RequireRole } from "@/components/app-shell";
+import { RequireRole } from "@/components/app-shell";
 import { SponsorSections } from "@/components/sponsor-sections";
 import { AddSponsorship } from "@/components/add-sponsorship";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent } from "@/components/ui/card";
 import { isDone, isOverdue, nextMove } from "@/lib/rules";
 
 function SponsorDetail() {
@@ -28,47 +27,50 @@ function SponsorDetail() {
 
   return (
     <>
-      <Link href="/admin/sponsors/" className="text-muted-foreground text-sm hover:underline">
-        ← Sponsors
-      </Link>
-      <div className="mt-2">
-        <PageHeader
-          title={g.sponsor}
-          description={`${done} of ${g.items.length} approved · ${overdue} overdue · ${ddn} with DDN`}
-          actions={
-            <Button variant="outline" onClick={() => setAdding(true)}>
-              <PlusIcon /> Add area
-            </Button>
-          }
-        />
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+        <Link href="/admin/sponsors/" className="text-muted-foreground text-sm hover:underline">
+          ← Sponsors
+        </Link>
+        <div className="flex flex-wrap items-center gap-2">
+          <label className="flex cursor-pointer items-center gap-2 rounded-md border px-3 py-1.5 text-sm">
+            <input type="checkbox" checked={g.sponsorships.some((s) => s.requiresPop)} onChange={(e) => setRequiresPop(g.sponsor, e.target.checked)} />
+            Requires proof of performance
+          </label>
+          <Button variant="outline" size="sm" onClick={() => setAdding(true)}>
+            <PlusIcon /> Add package
+          </Button>
+        </div>
       </div>
-      <label className="mb-4 flex w-fit cursor-pointer items-start gap-3 rounded-lg border px-4 py-3">
-        <input type="checkbox" className="mt-1" checked={g.sponsorships.some((s) => s.requiresPop)} onChange={(e) => setRequiresPop(g.sponsor, e.target.checked)} />
-        <span className="text-sm">
-          <span className="font-medium">Requires proof of performance</span>
-          <span className="text-muted-foreground block">Adds a one-line POP request before the show, and a place to send photos and video after it.</span>
-        </span>
-      </label>
-      <div className="mb-6 flex flex-wrap gap-x-6 gap-y-2 text-sm">
-        {contacts.map((p) => (
-          <span key={p.id}>
-            {p.name} <span className="text-muted-foreground">{p.title} · {p.email}</span>
-            {canSwitch && (
-              <button className="ml-2 text-xs underline underline-offset-2" onClick={() => {
-                  switchTo(p.id);
-                  router.push("/portal/");
-                }}>
-                View as
-              </button>
-            )}
+      <SponsorSections
+        sponsor={g.sponsor}
+        sponsorships={g.sponsorships}
+        audience="admin"
+        subtitle={
+          <span className="space-y-1">
+            <span className="block">
+              {done} of {g.items.length} approved · {overdue} overdue · {ddn} with DDN
+            </span>
+            <span className="flex flex-wrap gap-x-5 gap-y-1">
+              {contacts.map((p) => (
+                <span key={p.id}>
+                  {p.name} · {p.email}
+                  {canSwitch && (
+                    <button
+                      className="ml-2 text-xs underline underline-offset-2"
+                      onClick={() => {
+                        switchTo(p.id);
+                        router.push("/portal/");
+                      }}
+                    >
+                      View as
+                    </button>
+                  )}
+                </span>
+              ))}
+            </span>
           </span>
-        ))}
-      </div>
-      <Card>
-        <CardContent>
-          <SponsorSections sponsorships={g.sponsorships} audience="admin" />
-        </CardContent>
-      </Card>
+        }
+      />
       <AddSponsorship key={g.sponsor} open={adding} onOpenChange={setAdding} sponsorName={g.sponsor} />
     </>
   );

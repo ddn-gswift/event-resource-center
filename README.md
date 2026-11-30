@@ -17,14 +17,14 @@ Admins:
 ## Admin tabs
 
 - **Agenda.** Sessions, show hours, Convergence and After Dark by day, with their sponsors. Add or edit sessions here and export the CSV.
-- **Sponsors.** One card per sponsor. Each sponsor page shows each area with what's included and its tasks, then brand files, then proof of performance if the sponsor asked for it.
-- **Speakers.** Grouped by location, sorted by time, with the speaker type. Each speaker has a page with their sessions.
+- **Sponsors.** One card per sponsor. Each sponsor page starts with the sponsor and their brand files, then a block for each package (what's included, then tasks, including the POP request), then proof of performance by package.
+- **Speakers.** Grouped by location, sorted by time, with the speaker type. Each speaker has a page with their sessions. Tick "Requires POP" on a session to add a POP request and delivery.
 - **All items.** Every task in one list, for chasing.
-- **Admin.** The event (mark it wrapped to open POP), the directory, packages and the activity log.
+- **Admin.** The event: details, locations (add new ones), default due dates set by date, and the wrap switch. Also the directory, packages and the activity log.
 
 ## What sponsors and speakers see
 
-Sponsors get one card for their company. Each area leads with what's included, then the tasks. Speakers get one card per session: what's included, a speaker guidelines popup with the PDF and templates, then their tasks.
+Sponsors get one card for their company. Each area leads with what's included, then the tasks. Speakers get one card per session: what's included, a speaker guidelines popup with the PDF and templates, then their tasks. Below that is the agenda for their location on the days they speak.
 
 ## Tasks
 
@@ -33,9 +33,13 @@ Sponsors get one card for their company. Each area leads with what's included, t
 - **Presentation.** PowerPoint only.
 - **Demo setup.** The sponsor picks "bring our own laptop" or "play a loop", and tells us who's staffing the station.
 - **Proofs.** We post a proof and the sponsor approves it or asks for changes.
-- **Proof of performance.** Only for sponsors tagged "requires POP". One line before the show on what they need to see, then we post photos and video after it. The delivery stays locked until the event wraps.
+- **Proof of performance.** For sponsors tagged "requires POP" (one per package) and sessions ticked "Requires POP". A POP request before the show, with room for exact slides or wording a partner needs captured. Admins can upload and send POP any time. Sponsors and speakers see it once the event is marked wrapped.
 
 Each task shows its own guidelines.
+
+## Agenda
+
+Sessions in the same location can't overlap. The session dialog shows the clash and won't save until it's fixed. Super admins can edit time blocks like the Customer Workshop and CAB.
 
 ## Files
 

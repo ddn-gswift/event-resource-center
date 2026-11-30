@@ -5,7 +5,9 @@ import { useStore } from "@/lib/store";
 import { ItemRows } from "@/components/item-rows";
 import { Included, SpeakerGuidelinesButton } from "@/components/included";
 import { Badge } from "@/components/ui/badge";
-import { formatTime, isOverdue } from "@/lib/rules";
+import { LockIcon } from "lucide-react";
+import { formatDate, formatTime, isOverdue, isPopUnlocked } from "@/lib/rules";
+import { cn } from "@/lib/utils";
 import type { Session } from "@/lib/types";
 
 /** One session: when and where, what the speaker gets, then their tasks. */
@@ -21,7 +23,8 @@ export function SessionSection({
   viewerId?: string;
   action?: React.ReactNode;
 }) {
-  const { state } = useStore();
+  const { state, updateSession } = useStore();
+  const ev = state.events[0];
   const act = state.activities.find((a) => a.id === session.activityId)!;
   const pk = speakerPackageFor(state, session.activityId);
   const speakers = session.speakerIds.map((id) => state.participants.find((p) => p.id === id)!).filter(Boolean);
@@ -32,6 +35,9 @@ export function SessionSection({
       const rank = (d: typeof a) => (d.participantId ? session.speakerIds.indexOf(d.participantId) : 99);
       return rank(a) - rank(b) || a.dueDate.localeCompare(b.dueDate);
     });
+  const tasks = items.filter((d) => d.type !== "pop_report");
+  const pop = items.filter((d) => d.type === "pop_report");
+  const popGreyed = audience === "speaker" && !isPopUnlocked(ev);
   const overdue = items.filter((d) => isOverdue(d)).length;
   const multi = speakers.length > 1 && audience === "admin" && !viewerId;
 
@@ -56,7 +62,13 @@ export function SessionSection({
             ))}
           </p>
         </div>
-        <div className="flex flex-wrap gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          {audience === "admin" && (
+            <label className="flex cursor-pointer items-center gap-2 rounded-md border px-3 py-1.5 text-sm">
+              <input type="checkbox" checked={!!session.requiresPop} onChange={(e) => updateSession(session.id, { requiresPop: e.target.checked })} />
+              Requires POP
+            </label>
+          )}
           <SpeakerGuidelinesButton activity={act} />
           {action}
         </div>
@@ -65,10 +77,20 @@ export function SessionSection({
       <div>
         <p className="text-muted-foreground mb-2 text-xs font-semibold tracking-wide uppercase">{audience === "speaker" ? "Your tasks" : "Tasks"}</p>
         <ItemRows
-          items={items}
+          items={tasks}
           sublabel={(d) => (multi && d.participantId ? state.participants.find((p) => p.id === d.participantId)?.name : undefined)}
         />
       </div>
+      {pop.length > 0 && (
+        <div className={cn(popGreyed && "pointer-events-none opacity-60")} aria-disabled={popGreyed}>
+          <p className="text-muted-foreground mb-2 flex items-center gap-1.5 text-xs font-semibold tracking-wide uppercase">
+            {!isPopUnlocked(ev) && <LockIcon className="size-3.5" />}
+            Proof of performance
+            {!isPopUnlocked(ev) && <span className="font-normal normal-case">{audience === "speaker" ? `· opens after the show ends on ${formatDate(ev.endDate)}` : "· upload any time, the speaker sees it once the event wraps"}</span>}
+          </p>
+          <ItemRows items={popGreyed ? pop.map((d) => ({ ...d, status: "not_started" as const, submissions: [] })) : pop} />
+        </div>
+      )}
     </section>
   );
 }

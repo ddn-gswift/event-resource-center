@@ -172,8 +172,15 @@ function FormInput({ d, viewer, onAccepted, compact }: { d: Deliverable; viewer:
         </div>
       ) : (
         <div className="space-y-1.5">
-          <Label htmlFor="pop-request">What do you need to see after the show?</Label>
-          <Textarea id="pop-request" required value={fields.Request} onChange={(e) => setFields({ Request: e.target.value })} placeholder="For example: a wide shot of the station with visitors, and a close-up of the panel." />
+          <Label htmlFor="pop-request">What do you need as proof after the show?</Label>
+          <Textarea
+            id="pop-request"
+            rows={4}
+            required
+            value={fields.Request}
+            onChange={(e) => setFields({ Request: e.target.value })}
+            placeholder={'For example: a wide shot of the station with visitors. If you need a specific slide on screen or exact words said on stage, paste them here, like "Powered by Vector Compute".'}
+          />
         </div>
       )}
       <Button type="submit" variant={last ? "outline" : "default"}>
@@ -331,11 +338,22 @@ function DemoBlock({ d, canSubmit, canDelete }: { d: Deliverable; canSubmit: boo
           </Button>
         </form>
       )}
-      {choice === "loop" && current === "loop" && (
+      {choice === "loop" && (
         <div className="space-y-2 border-t pt-4">
           <p className="text-sm font-medium">Your loop</p>
+          <p className="text-muted-foreground text-xs">MP4 or a PPTX set to auto-advance, 1920 x 1080, no audio. Send big files as a link.</p>
           <FileList subs={files} canDelete={canDelete} onDelete={(s) => store.deleteSubmission(d.id, s.id)} />
-          <FileOrLink checkAs="demo_content" formats={d.formats} deliverableId={d.id} hasFile={files.length > 0} onAccepted={(c, f) => store.submit(d.id, c, undefined, undefined, f)} />
+          <FileOrLink
+            checkAs="demo_content"
+            formats={d.formats}
+            deliverableId={d.id}
+            hasFile={files.length > 0}
+            onAccepted={(c, f) => {
+              // Uploading a loop also records the choice, so nobody has to save twice.
+              if (current !== "loop") store.submit(d.id, { kind: "form", fields: { Setup: "Loop", Staff: staff } });
+              store.submit(d.id, c, undefined, undefined, f);
+            }}
+          />
         </div>
       )}
     </div>
@@ -402,33 +420,35 @@ function PopBlock({ d, isAdmin }: { d: Deliverable; isAdmin: boolean }) {
   const unlocked = isPopUnlocked(ev);
   const files = d.submissions;
 
-  if (!unlocked) {
+  if (!isAdmin && !unlocked) {
     return (
       <div className="bg-muted/40 text-muted-foreground flex items-start gap-3 rounded-lg border border-dashed p-4 text-sm">
         <LockIcon className="mt-0.5 size-4 shrink-0" />
-        <p>
-          Opens after the show ends on {formatDate(ev.endDate)}.{" "}
-          {isAdmin ? "To open it sooner, mark the event wrapped on the Admin tab." : "DDN will post photos, video and reports here."}
-        </p>
+        <p>Opens after the show ends on {formatDate(ev.endDate)}. We&apos;ll post the photos and video here.</p>
       </div>
     );
   }
 
   if (!isAdmin) {
-    if (d.status !== "delivered") return <p className="text-muted-foreground text-sm">DDN is putting your proof of performance together. It will appear here by {formatDate(d.dueDate)}.</p>;
+    if (d.status !== "delivered") return <p className="text-muted-foreground text-sm">We&apos;re putting your proof of performance together. It will be here by {formatDate(d.dueDate)}.</p>;
     return <FileList subs={files} currentLabel={null} canDelete={() => false} onDelete={() => {}} />;
   }
 
   return (
     <div className="space-y-4">
+      {!unlocked && (
+        <p className="text-muted-foreground flex items-center gap-1.5 text-xs">
+          <LockIcon className="size-3.5" /> You can upload now. The {d.ownerType === "session" ? "speaker" : "sponsor"} sees these once the event is marked wrapped.
+        </p>
+      )}
       <FileList subs={files} currentLabel={null} canDelete={() => true} onDelete={(s) => store.deleteSubmission(d.id, s.id)} />
       <FileOrLink checkAs="pop_report" deliverableId={d.id} hasFile={false} onAccepted={(c, f) => store.submit(d.id, c, undefined, undefined, f)} />
       <div className="flex items-center gap-3 border-t pt-4">
         <Button disabled={files.length === 0} onClick={() => store.deliverPop(d.id)}>
-          <SendIcon /> {d.status === "delivered" ? "Send update to sponsor" : "Send to sponsor"}
+          <SendIcon /> {d.status === "delivered" ? "Send update" : `Send to ${d.ownerType === "session" ? "speaker" : "sponsor"}`}
         </Button>
         <span className="text-muted-foreground text-xs">
-          {d.status === "delivered" ? "Sent. The sponsor can see these files." : "The sponsor sees nothing until you send."}
+          {d.status === "delivered" ? "Sent." : "Nothing is shared until you send."}
         </span>
       </div>
     </div>
