@@ -17,7 +17,7 @@ import { isOverdue, nextMove } from "@/lib/rules";
 import type { Participant, Role, SpeakerGroup } from "@/lib/types";
 
 const ROLE_LABEL: Record<Role, string> = { speaker: "Speaker", sponsor_contact: "Sponsor contact", admin: "Admin" };
-const GROUP_LABEL: Record<SpeakerGroup, string> = { partner: "Partner (Yvonne)", ddn: "DDNer (Selma)", customer: "Customer (Katie)" };
+const GROUP_LABEL: Record<SpeakerGroup, string> = { partner: "Partner (Jordan)", ddn: "DDNer (Casey)", customer: "Customer (Riley)" };
 
 function linkUrl(token: string) {
   const base = process.env.NEXT_PUBLIC_BASE_PATH || "";

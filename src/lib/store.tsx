@@ -162,7 +162,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         const deckDue = addDaysSafe(ev.startDate, -ev.defaultDeadlines.deck);
         const profileDue = addDaysSafe(ev.startDate, -ev.defaultDeadlines.speaker_profile);
         const lead = s.participants.find((p) => p.id === input.speakerIds[0]);
-        const reviewer = lead?.group === "partner" ? "p_yvonne" : lead?.group === "ddn" ? "p_selma" : lead?.group === "customer" ? "p_katie" : "p_graeme";
+        const reviewer = lead?.group === "partner" ? "p_admin_partner" : lead?.group === "ddn" ? "p_admin_ddn" : lead?.group === "customer" ? "p_admin_customer" : "p_admin_brand";
         const items: Deliverable[] = [];
         for (const spId of input.speakerIds) {
           const sp = s.participants.find((p) => p.id === spId);
@@ -170,7 +170,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
           if (existing) continue; // speaker already has profile items from another session
           const types = sp?.company === "DDN" ? (["profile", "headshot"] as const) : (["profile", "headshot", "logo_full", "logo_knockout"] as const);
           for (const t of types)
-            items.push(newDeliverable(ev.id, "session", session.id, t, TYPE_INFO[t].label, profileDue, "p_graeme", spId));
+            items.push(newDeliverable(ev.id, "session", session.id, t, TYPE_INFO[t].label, profileDue, "p_admin_brand", spId));
         }
         items.push(newDeliverable(ev.id, "session", session.id, "deck", "Deck", deckDue, reviewer));
         return logEntry({ ...s, sessions: [...s.sessions, session], deliverables: [...s.deliverables, ...items] }, `Added session "${session.title}"`);
@@ -202,7 +202,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
           contactIds,
         };
         const items = pk.deliverables.map((it) =>
-          newDeliverable(ev.id, "sponsorship", sh.id, it.type, it.label, addDaysSafe(ev.startDate, -ev.defaultDeadlines[it.deadline]), "p_graeme", undefined, it.formats)
+          newDeliverable(ev.id, "sponsorship", sh.id, it.type, it.label, addDaysSafe(ev.startDate, -ev.defaultDeadlines[it.deadline]), "p_admin_brand", undefined, it.formats)
         );
         return logEntry({ ...s, sponsorships: [...s.sponsorships, sh], deliverables: [...s.deliverables, ...items] }, `Added sponsorship: ${sponsor}, ${pk.name}`);
       });

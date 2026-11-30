@@ -8,7 +8,7 @@ This is a proof of concept. All data is mock data, seeded from SC26 Chicago and 
 
 Sign in from the demo accounts list, or enter a seeded email (for example `dana.whitfield@example.com`) to see the magic-link step.
 
-- **Admin** (Graeme, Yvonne, Selma, Katie): deliverables board with filters, review and comments, proof posting, reopen and due date changes, schedule editing, CSV export, sponsors, people with invite links, activity log.
+- **Admin** (Alex, Jordan, Casey, Riley): deliverables board with filters, review and comments, proof posting, reopen and due date changes, schedule editing, CSV export, sponsors, people with invite links, activity log.
 - **Speaker** (Dana Whitfield, Lena Park…): session, guidelines, and the items owed, nearest deadline first.
 - **Sponsor contact** (Rachel Ng, Omar Haddad…): package particulars, items owed, proofs to approve.
 
@@ -32,7 +32,7 @@ Rules live in `src/lib/rules.ts`.
 
 ## Seed data
 
-`src/lib/seed.ts`. SC26 activities, venues and partners (Booth 4211, Revel Motor Row, Celeste). Speaker and contact names are placeholders. Dates shift on every reset so the show is always about 3 weeks out and some items are overdue. Packages and deliverables per package are a first guess, pending the brief's open decision.
+`src/lib/seed.ts`. SC26 activities and venues (Booth 4211, Revel Motor Row, Celeste). All people and sponsor names are placeholders. Dates shift on every reset so the show is always about 3 weeks out and some items are overdue. Packages and deliverables per package are a first guess, pending the brief's open decision.
 
 ## Run locally
 

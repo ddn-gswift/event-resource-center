@@ -13,11 +13,11 @@ import type {
   SubmissionContent,
 } from "./types";
 
-export const STATE_VERSION = 4;
+export const STATE_VERSION = 5;
 
 /**
- * Sample data built from SC26 Chicago: real activities, venues and partners,
- * placeholder speaker and contact names. Dates are shifted so the show opens
+ * Sample data built from SC26 Chicago: real activities and venues,
+ * placeholder people and sponsor names. Dates are shifted so the show opens
  * three to four weeks from whenever the demo is reset, which keeps deadlines live
  * (some overdue, some upcoming).
  */
@@ -35,7 +35,7 @@ export function buildSeed(): AppState {
     endDate: addDays(S, 3),
     timezoneLabel: "Central",
     defaultDeadlines: { print: 28, proof: 21, speaker_profile: 14, pop: 14, digital: 10, deck: 7 },
-    note: "SC26 activities, venues and partners. Speaker and contact names are placeholders. Dates shift so the show is always about 3 weeks out.",
+    note: "SC26 activities and venues. All people and sponsor names are placeholders. Dates shift so the show is always about 3 weeks out.",
   };
   const due = (k: keyof EventRecord["defaultDeadlines"]) => addDays(S, -ev.defaultDeadlines[k]);
 
@@ -119,22 +119,22 @@ export function buildSeed(): AppState {
   const P = (p: Participant) => p;
   const participants: Participant[] = [
     // Admins
-    P({ id: "p_graeme", name: "Graeme Swift", title: "Head of Brand", company: "DDN", email: "graeme.swift@ddn.com", role: "admin", owns: "brand" }),
-    P({ id: "p_yvonne", name: "Yvonne Morinville", title: "Partner speakers", company: "DDN", email: "yvonne.morinville@ddn.com", role: "admin", owns: "partner" }),
-    P({ id: "p_selma", name: "Selma Chang", title: "DDN speakers", company: "DDN", email: "selma.chang@ddn.com", role: "admin", owns: "ddn" }),
-    P({ id: "p_katie", name: "Katie Keller", title: "Customer speakers", company: "DDN", email: "katie.keller@ddn.com", role: "admin", owns: "customer" }),
+    P({ id: "p_admin_brand", name: "Alex Morgan", title: "Head of Brand", company: "DDN", email: "alex.morgan@example.com", role: "admin", owns: "brand" }),
+    P({ id: "p_admin_partner", name: "Jordan Reyes", title: "Partner speakers", company: "DDN", email: "jordan.reyes@example.com", role: "admin", owns: "partner" }),
+    P({ id: "p_admin_ddn", name: "Casey Lin", title: "DDN speakers", company: "DDN", email: "casey.lin@example.com", role: "admin", owns: "ddn" }),
+    P({ id: "p_admin_customer", name: "Riley Brooks", title: "Customer speakers", company: "DDN", email: "riley.brooks@example.com", role: "admin", owns: "customer" }),
     // Speakers (placeholder names)
-    P({ id: "sp_whitfield", name: "Dana Whitfield", title: "Product Lead, AI Infrastructure", company: "Google Cloud", email: "dana.whitfield@example.com", role: "speaker", group: "partner" }),
-    P({ id: "sp_osei", name: "Marcus Osei", title: "Solutions Architect", company: "NVIDIA", email: "marcus.osei@example.com", role: "speaker", group: "partner" }),
-    P({ id: "sp_park", name: "Lena Park", title: "CTO", company: "Radiant", email: "lena.park@example.com", role: "speaker", group: "partner" }),
-    P({ id: "sp_ruiz", name: "Ana Ruiz", title: "Head of Platform", company: "AMPHIX", email: "ana.ruiz@example.com", role: "speaker", group: "customer" }),
+    P({ id: "sp_whitfield", name: "Dana Whitfield", title: "Product Lead, AI Infrastructure", company: "Stratus Cloud", email: "dana.whitfield@example.com", role: "speaker", group: "partner" }),
+    P({ id: "sp_osei", name: "Marcus Osei", title: "Solutions Architect", company: "Vector Compute", email: "marcus.osei@example.com", role: "speaker", group: "partner" }),
+    P({ id: "sp_park", name: "Lena Park", title: "CTO", company: "Lumen Labs", email: "lena.park@example.com", role: "speaker", group: "partner" }),
+    P({ id: "sp_ruiz", name: "Ana Ruiz", title: "Head of Platform", company: "Helix Data", email: "ana.ruiz@example.com", role: "speaker", group: "customer" }),
     P({ id: "sp_becker", name: "Tom Becker", title: "HPC Lead", company: "Northfield University", email: "tom.becker@example.com", role: "speaker", group: "customer" }),
     P({ id: "sp_natarajan", name: "Priya Natarajan", title: "Principal Engineer, Infinia", company: "DDN", email: "priya.natarajan@example.com", role: "speaker", group: "ddn" }),
     P({ id: "sp_holt", name: "James Holt", title: "VP Product, EXAScaler", company: "DDN", email: "james.holt@example.com", role: "speaker", group: "ddn" }),
     // Sponsor contacts (placeholder names)
-    P({ id: "sc_ng", name: "Rachel Ng", title: "Partner Marketing", company: "Google Cloud", email: "rachel.ng@example.com", role: "sponsor_contact" }),
-    P({ id: "sc_carter", name: "Ben Carter", title: "Event Marketing", company: "Google Cloud", email: "ben.carter@example.com", role: "sponsor_contact" }),
-    P({ id: "sc_chen", name: "Ivy Chen", title: "Partner Marketing", company: "NVIDIA", email: "ivy.chen@example.com", role: "sponsor_contact" }),
+    P({ id: "sc_ng", name: "Rachel Ng", title: "Partner Marketing", company: "Stratus Cloud", email: "rachel.ng@example.com", role: "sponsor_contact" }),
+    P({ id: "sc_carter", name: "Ben Carter", title: "Event Marketing", company: "Stratus Cloud", email: "ben.carter@example.com", role: "sponsor_contact" }),
+    P({ id: "sc_chen", name: "Ivy Chen", title: "Partner Marketing", company: "Vector Compute", email: "ivy.chen@example.com", role: "sponsor_contact" }),
     P({ id: "sc_brandt", name: "Julia Brandt", title: "Marketing Manager", company: "Contoso Systems", email: "julia.brandt@example.com", role: "sponsor_contact" }),
     P({ id: "sc_ortiz", name: "Sam Ortiz", title: "Field Marketing", company: "Vantage Networks", email: "sam.ortiz@example.com", role: "sponsor_contact" }),
     P({ id: "sc_haddad", name: "Omar Haddad", title: "Event Lead", company: "Northwind Compute", email: "omar.haddad@example.com", role: "sponsor_contact" }),
@@ -142,12 +142,12 @@ export function buildSeed(): AppState {
 
   const sessions: Session[] = [
     { id: "s_conv1", eventId: ev.id, activityId: "a_conv", title: "Infinia in production", date: S, start: "13:30", end: "13:40", place: "Revel Motor Row, main stage", speakerIds: ["sp_natarajan"] },
-    { id: "s_conv2", eventId: ev.id, activityId: "a_conv", title: "Scaling inference data at AMPHIX", date: S, start: "13:45", end: "13:55", place: "Revel Motor Row, main stage", speakerIds: ["sp_ruiz"] },
-    { id: "s_th1", eventId: ev.id, activityId: "a_theater", title: "Google Cloud and DDN: managed parallel file systems for AI", date: addDays(S, 1), start: "10:30", end: "10:50", place: "Booth 4211 theater", speakerIds: ["sp_whitfield"] },
+    { id: "s_conv2", eventId: ev.id, activityId: "a_conv", title: "Scaling inference data at Helix Data", date: S, start: "13:45", end: "13:55", place: "Revel Motor Row, main stage", speakerIds: ["sp_ruiz"] },
+    { id: "s_th1", eventId: ev.id, activityId: "a_theater", title: "Stratus Cloud and DDN: managed parallel file systems for AI", date: addDays(S, 1), start: "10:30", end: "10:50", place: "Booth 4211 theater", speakerIds: ["sp_whitfield"] },
     { id: "s_th2", eventId: ev.id, activityId: "a_theater", title: "EXA7: what's new", date: addDays(S, 1), start: "13:00", end: "13:20", place: "Booth 4211 theater", speakerIds: ["sp_holt"] },
     { id: "s_th3", eventId: ev.id, activityId: "a_theater", title: "Feeding the GPUs: training at scale", date: addDays(S, 1), start: "14:30", end: "14:50", place: "Booth 4211 theater", speakerIds: ["sp_osei"] },
     { id: "s_th4", eventId: ev.id, activityId: "a_theater", title: "Research data pipelines at Northfield", date: addDays(S, 2), start: "11:00", end: "11:20", place: "Booth 4211 theater", speakerIds: ["sp_becker"] },
-    { id: "s_th5", eventId: ev.id, activityId: "a_theater", title: "Radiant on DDN", date: addDays(S, 2), start: "17:00", end: "17:20", place: "Booth 4211 theater", speakerIds: ["sp_park"] },
+    { id: "s_th5", eventId: ev.id, activityId: "a_theater", title: "Lumen Labs on DDN", date: addDays(S, 2), start: "17:00", end: "17:20", place: "Booth 4211 theater", speakerIds: ["sp_park"] },
   ];
 
   const D = (type: DeliverableType, label: string, deadline: keyof EventRecord["defaultDeadlines"], extra: Partial<PackageTemplate["deliverables"][number]> = {}) => ({
@@ -221,9 +221,9 @@ export function buildSeed(): AppState {
   ];
 
   const sponsorships: Sponsorship[] = [
-    { id: "sh_google_demo", eventId: ev.id, activityId: "a_demo", packageId: "pk_demo", sponsor: "Google Cloud", particulars: [], contactIds: ["sc_ng", "sc_carter"], onSiteContact: "Carrie Skupinsky, DDN events" },
-    { id: "sh_google_prom", eventId: ev.id, activityId: "a_conv", packageId: "pk_promenade", sponsor: "Google Cloud", particulars: [], contactIds: ["sc_ng"], onSiteContact: "Carrie Skupinsky, DDN events" },
-    { id: "sh_nvidia_prom", eventId: ev.id, activityId: "a_conv", packageId: "pk_promenade", sponsor: "NVIDIA", particulars: ["Two Convergence screens allocated to NVIDIA."], contactIds: ["sc_chen"], onSiteContact: "Carrie Skupinsky, DDN events" },
+    { id: "sh_stratus_demo", eventId: ev.id, activityId: "a_demo", packageId: "pk_demo", sponsor: "Stratus Cloud", particulars: [], contactIds: ["sc_ng", "sc_carter"], onSiteContact: "Taylor Quinn, DDN events" },
+    { id: "sh_stratus_prom", eventId: ev.id, activityId: "a_conv", packageId: "pk_promenade", sponsor: "Stratus Cloud", particulars: [], contactIds: ["sc_ng"], onSiteContact: "Taylor Quinn, DDN events" },
+    { id: "sh_vector_prom", eventId: ev.id, activityId: "a_conv", packageId: "pk_promenade", sponsor: "Vector Compute", particulars: ["Two Convergence screens allocated to Vector Compute."], contactIds: ["sc_chen"], onSiteContact: "Taylor Quinn, DDN events" },
     { id: "sh_contoso_col", eventId: ev.id, activityId: "a_column", packageId: "pk_column", sponsor: "Contoso Systems", particulars: [], contactIds: ["sc_brandt"] },
     { id: "sh_vantage_hosp", eventId: ev.id, activityId: "a_hosp", packageId: "pk_hosp", sponsor: "Vantage Networks", particulars: [], contactIds: ["sc_ortiz"] },
     { id: "sh_northwind_ad", eventId: ev.id, activityId: "a_after", packageId: "pk_afterdark", sponsor: "Northwind Compute", particulars: ["Floor 1, Whiskey Bar. 50 seated or 125 cocktail-style."], contactIds: ["sc_haddad"] },
@@ -238,7 +238,7 @@ export function buildSeed(): AppState {
   const deliverables: Deliverable[] = [];
   let n = 0;
   const reviewerFor = (group?: string) =>
-    group === "partner" ? "p_yvonne" : group === "ddn" ? "p_selma" : group === "customer" ? "p_katie" : "p_graeme";
+    group === "partner" ? "p_admin_partner" : group === "ddn" ? "p_admin_ddn" : group === "customer" ? "p_admin_customer" : "p_admin_brand";
 
   for (const s of sessions) {
     for (const spId of s.speakerIds) {
@@ -254,7 +254,7 @@ export function buildSeed(): AppState {
           label: TYPE_INFO[type].label,
           dueDate: due("speaker_profile"),
           status: "not_started",
-          reviewerId: "p_graeme",
+          reviewerId: "p_admin_brand",
           submissions: [],
           comments: [],
         });
@@ -292,7 +292,7 @@ export function buildSeed(): AppState {
         label: item.label,
         dueDate: due(item.deadline),
         status: "not_started",
-        reviewerId: "p_graeme",
+        reviewerId: "p_admin_brand",
         formats: item.formats,
         submissions: [],
         comments: [],
@@ -322,28 +322,28 @@ export function buildSeed(): AppState {
   };
   const file = (name: string, size: number, mime: string, width?: number, height?: number): SubmissionContent => ({ kind: "file", name, size, mime, width, height });
 
-  // Google Cloud demo zone
-  let d = find("sh_google_demo", "logo_full");
-  submit(d, "sc_ng", file("GoogleCloud_logo_fullcolor.svg", 18_400, "image/svg+xml"), ago(9));
-  status(d, "approved", "p_graeme", ago(8));
-  d = find("sh_google_demo", "logo_knockout");
-  submit(d, "sc_ng", file("GoogleCloud_logo_white.png", 410_000, "image/png", 2400, 400), ago(9));
-  status(d, "changes_requested", "p_graeme", ago(8), "This is the full-color mark on a transparent background. We need the all-white version for the dark print panel.");
+  // Stratus Cloud demo zone
+  let d = find("sh_stratus_demo", "logo_full");
+  submit(d, "sc_ng", file("StratusCloud_logo_fullcolor.svg", 18_400, "image/svg+xml"), ago(9));
+  status(d, "approved", "p_admin_brand", ago(8));
+  d = find("sh_stratus_demo", "logo_knockout");
+  submit(d, "sc_ng", file("StratusCloud_logo_white.png", 410_000, "image/png", 2400, 400), ago(9));
+  status(d, "changes_requested", "p_admin_brand", ago(8), "This is the full-color mark on a transparent background. We need the all-white version for the dark print panel.");
   d.reopened = true;
-  d = find("sh_google_demo", "brand_guidelines");
-  submit(d, "sc_carter", { kind: "link", url: "https://drive.google.com/file/d/sample-google-cloud-brand-guidelines" }, ago(7));
-  status(d, "approved", "p_graeme", ago(6));
-  d = find("sh_google_demo", "proof");
-  submit(d, "p_graeme", file("SC26_DemoZone_GoogleCloud_panel_v1.pdf", 3_200_000, "application/pdf"), ago(1, 15), true);
+  d = find("sh_stratus_demo", "brand_guidelines");
+  submit(d, "sc_carter", { kind: "link", url: "https://drive.example.com/stratus-cloud-brand-guidelines" }, ago(7));
+  status(d, "approved", "p_admin_brand", ago(6));
+  d = find("sh_stratus_demo", "proof");
+  submit(d, "p_admin_brand", file("SC26_DemoZone_StratusCloud_panel_v1.pdf", 3_200_000, "application/pdf"), ago(1, 15), true);
   d.status = "proof_ready";
 
-  // NVIDIA Promenade: logos in, proof still with DDN
-  d = find("sh_nvidia_prom", "logo_full");
-  submit(d, "sc_chen", file("NVIDIA_logo_horizontal.ai", 1_100_000, "application/postscript"), ago(12));
-  status(d, "approved", "p_graeme", ago(11), "Current mark, no trademark symbol. Good.");
-  d = find("sh_nvidia_prom", "logo_knockout");
-  submit(d, "sc_chen", file("NVIDIA_logo_horizontal_white.ai", 1_000_000, "application/postscript"), ago(12));
-  status(d, "approved", "p_graeme", ago(11));
+  // Vector Compute Promenade: logos in, proof still with DDN
+  d = find("sh_vector_prom", "logo_full");
+  submit(d, "sc_chen", file("VectorCompute_logo_horizontal.ai", 1_100_000, "application/postscript"), ago(12));
+  status(d, "approved", "p_admin_brand", ago(11), "Current mark. Good.");
+  d = find("sh_vector_prom", "logo_knockout");
+  submit(d, "sc_chen", file("VectorCompute_logo_horizontal_white.ai", 1_000_000, "application/postscript"), ago(12));
+  status(d, "approved", "p_admin_brand", ago(11));
 
   // Contoso column: logos submitted, waiting on review
   d = find("sh_contoso_col", "logo_full");
@@ -355,28 +355,28 @@ export function buildSeed(): AppState {
 
   // Speakers
   d = find("s_th1", "deck");
-  submit(d, "sp_whitfield", file("GoogleCloud_DDN_SC26_theater.pptx", 48_000_000, "application/vnd.openxmlformats-officedocument.presentationml.presentation"), ago(2));
+  submit(d, "sp_whitfield", file("StratusCloud_DDN_SC26_theater.pptx", 48_000_000, "application/vnd.openxmlformats-officedocument.presentationml.presentation"), ago(2));
   d.status = "submitted";
   d = find("s_th1", "headshot", "sp_whitfield");
   submit(d, "sp_whitfield", file("dana_whitfield.jpg", 6_100_000, "image/jpeg", 3000, 3000), ago(4));
-  status(d, "approved", "p_graeme", ago(3));
+  status(d, "approved", "p_admin_brand", ago(3));
   d = find("s_th1", "profile", "sp_whitfield");
-  submit(d, "sp_whitfield", { kind: "form", fields: { "Preferred name": "Dana Whitfield", Title: "Product Lead, AI Infrastructure", Company: "Google Cloud" } }, ago(4));
-  status(d, "approved", "p_graeme", ago(3));
+  submit(d, "sp_whitfield", { kind: "form", fields: { "Preferred name": "Dana Whitfield", Title: "Product Lead, AI Infrastructure", Company: "Stratus Cloud" } }, ago(4));
+  status(d, "approved", "p_admin_brand", ago(3));
 
   d = find("s_th2", "deck");
   submit(d, "sp_holt", file("EXA7_whats_new_v3.pptx", 72_000_000, "application/vnd.openxmlformats-officedocument.presentationml.presentation"), ago(3));
-  status(d, "in_review", "p_selma", ago(2));
+  status(d, "in_review", "p_admin_ddn", ago(2));
 
   d = find("s_conv1", "deck");
   submit(d, "sp_natarajan", file("Infinia_in_production.pptx", 31_000_000, "application/vnd.openxmlformats-officedocument.presentationml.presentation"), ago(6));
-  status(d, "approved_with_changes", "p_selma", ago(5), "Approved. We'll swap slide 2 to the current customer logo stack on our side.");
+  status(d, "approved_with_changes", "p_admin_ddn", ago(5), "Approved. We'll swap slide 2 to the current customer logo stack on our side.");
 
   d = find("s_th3", "deck");
   submit(d, "sp_osei", file("Feeding_the_GPUs.pptx", 55_000_000, "application/vnd.openxmlformats-officedocument.presentationml.presentation"), ago(4));
-  status(d, "changes_requested", "p_yvonne", ago(3), "Slides 6 to 9 are pasted images of a PDF. Please rebuild them as editable slides at 16:9 so the overlay sits correctly.");
+  status(d, "changes_requested", "p_admin_partner", ago(3), "Slides 6 to 9 are pasted images of a PDF. Please rebuild them as editable slides at 16:9 so the overlay sits correctly.");
 
-  // Radiant came back late: nothing in yet.
+  // Lumen Labs came back late: nothing in yet.
 
   log.sort((a, b) => a.at.localeCompare(b.at));
 
