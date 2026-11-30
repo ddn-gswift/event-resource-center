@@ -556,10 +556,17 @@ function ItemView() {
           <Card>
             <CardHeader>
               <CardTitle className="text-base">{title}</CardTitle>
-              <CardDescription>
-                {info.rules}
-                {d.formats?.length ? ` Accepted here: ${d.formats.map((f) => f.toUpperCase()).join(" or ")}.` : ""}
-              </CardDescription>
+              {/* One set of notes per task: the package's guidelines when it has them, otherwise the standard rules. */}
+              {d.guidelines?.length ? (
+                <div className="pt-1">
+                  <TaskGuidelines items={d.guidelines} />
+                </div>
+              ) : (
+                <CardDescription>
+                  {info.rules}
+                  {d.formats?.length ? ` Accepted here: ${d.formats.map((f) => f.toUpperCase()).join(" or ")}.` : ""}
+                </CardDescription>
+              )}
             </CardHeader>
             <CardContent className="space-y-4">
               {justSent && (
@@ -600,16 +607,7 @@ function ItemView() {
             </CardContent>
           </Card>
 
-          {!!d.guidelines?.length && (
-            <Card>
-              <CardHeader>
-                <CardTitle className="text-base">Guidelines</CardTitle>
-              </CardHeader>
-              <CardContent>
-                <TaskGuidelines items={d.guidelines} />
-              </CardContent>
-            </Card>
-          )}
+
         </div>
 
         <div className="space-y-6">
