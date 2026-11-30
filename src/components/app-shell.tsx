@@ -8,8 +8,9 @@ import { cn } from "@/lib/utils";
 import { formatDate } from "@/lib/rules";
 
 const ADMIN_NAV = [
-  { href: "/admin/", label: "Sponsors", match: ["/admin", "/admin/sponsor"] },
-  { href: "/admin/speakers/", label: "Speakers", match: ["/admin/speakers"] },
+  { href: "/admin/", label: "Agenda", match: ["/admin"] },
+  { href: "/admin/sponsors/", label: "Sponsors", match: ["/admin/sponsors", "/admin/sponsor"] },
+  { href: "/admin/speakers/", label: "Speakers", match: ["/admin/speakers", "/admin/speaker"] },
   { href: "/admin/items/", label: "All items", match: ["/admin/items"] },
   { href: "/admin/settings/", label: "Admin", match: ["/admin/settings"] },
 ];

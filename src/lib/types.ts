@@ -5,10 +5,14 @@
 
 export type Role = "speaker" | "sponsor_contact" | "admin";
 
+/** Which side an admin runs. Decides which packages they can edit. */
+export type AdminType = "all" | "sponsors" | "speakers";
+
 /** Speaker groups, each with an owner who reviews their decks. */
 export type SpeakerGroup = "partner" | "ddn" | "customer";
 
 export type DeliverableType =
+  | "brand_kit"
   | "profile"
   | "logo_full"
   | "logo_knockout"
@@ -18,7 +22,11 @@ export type DeliverableType =
   | "video_loop"
   | "artwork"
   | "proof"
-  | "pop_form";
+  | "pop_form"
+  | "pop_report";
+
+/** Slots inside a brand kit item: logos and guidelines arrive together as one task. */
+export type KitSlot = "logo_full" | "logo_knockout" | "guidelines";
 
 export type Status =
   | "not_started"
@@ -27,7 +35,8 @@ export type Status =
   | "approved"
   | "approved_with_changes"
   | "changes_requested"
-  | "proof_ready";
+  | "proof_ready"
+  | "delivered";
 
 export interface EventRecord {
   id: string;
@@ -37,8 +46,10 @@ export interface EventRecord {
   startDate: string;
   endDate: string;
   timezoneLabel: string;
-  /** Default due date offsets, in days before startDate. */
-  defaultDeadlines: Record<"print" | "proof" | "speaker_profile" | "pop" | "digital" | "deck", number>;
+  /** Default due date offsets, in days before startDate. Except pop_delivery: days after endDate. */
+  defaultDeadlines: Record<"print" | "proof" | "speaker_profile" | "pop" | "digital" | "deck" | "pop_delivery", number>;
+  /** Set by an admin when the show is over. Opens POP delivery before the end date passes. */
+  wrapped?: boolean;
   note?: string;
 }
 
@@ -50,6 +61,8 @@ export interface Activity {
   place: string;
   usedBy: string;
   guidelines: string[];
+  /** Time blocks for the agenda (show hours, receptions). Sessions add their own times. */
+  schedule?: { date: string; start: string; end: string; label: string; noSponsors?: boolean }[];
 }
 
 export interface Participant {
@@ -62,6 +75,7 @@ export interface Participant {
   group?: SpeakerGroup;
   /** Admins only: which speaker group they own, or schedule owner. */
   owns?: SpeakerGroup | "schedule" | "brand";
+  adminType?: AdminType;
 }
 
 export interface Session {
@@ -76,12 +90,30 @@ export interface Session {
   speakerIds: string[];
 }
 
+export type DeadlineKey = keyof EventRecord["defaultDeadlines"];
+
+export interface PackageItem {
+  type: DeliverableType;
+  label: string;
+  deadline: DeadlineKey;
+  formats?: string[];
+  note?: string;
+  /** Speaker packages: owed by each speaker (profile, headshot) or once per session (deck). */
+  per?: "speaker" | "session";
+  /** Speaker packages: skip for DDN speakers (company logos). */
+  externalOnly?: boolean;
+  /** Brand kit items: which files it asks for. */
+  slots?: KitSlot[];
+}
+
+/** What a sponsor gets and owes, or what a speaker owes, for one activity. */
 export interface PackageTemplate {
   id: string;
+  kind: "sponsor" | "speaker";
   activityId: string;
   name: string;
   particulars: string[];
-  deliverables: { type: DeliverableType; label: string; deadline: keyof EventRecord["defaultDeadlines"]; formats?: string[]; note?: string }[];
+  deliverables: PackageItem[];
 }
 
 export interface Sponsorship {
@@ -121,6 +153,8 @@ export interface Submission {
   /** For proofs: posted by an admin. */
   isProof?: boolean;
   note?: string;
+  /** Brand kit items: which slot this file fills. */
+  slot?: KitSlot;
 }
 
 export interface Comment {
@@ -147,6 +181,8 @@ export interface Deliverable {
   reopened?: boolean;
   /** Sponsor-wide brand files (logos, guidelines): asked once per sponsor, used for every area. */
   sponsorLevel?: boolean;
+  /** Brand kit items: the files it asks for. */
+  slots?: KitSlot[];
   submissions: Submission[];
   comments: Comment[];
 }

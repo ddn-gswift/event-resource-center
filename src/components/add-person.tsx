@@ -8,9 +8,10 @@ import { Label } from "@/components/ui/label";
 import { NativeSelect } from "@/components/ui/native-select";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import type { Participant, Role, SpeakerGroup } from "@/lib/types";
+import type { AdminType, Participant, Role, SpeakerGroup } from "@/lib/types";
 
 export const ROLE_LABEL: Record<Role, string> = { speaker: "Speaker", sponsor_contact: "Sponsor contact", admin: "Admin" };
+export const ADMIN_TYPE_LABEL: Record<AdminType, string> = { all: "Sponsors and speakers", sponsors: "Sponsor admin", speakers: "Speaker admin" };
 export const GROUP_LABEL: Record<SpeakerGroup, string> = { partner: "Partner (Jordan)", ddn: "DDNer (Casey)", customer: "Customer (Riley)" };
 
 function linkUrl(token: string) {
@@ -45,7 +46,7 @@ export function CopyLink({ token }: { token: string }) {
 
 export function AddPerson({ open, onOpenChange, defaultRole = "speaker" }: { open: boolean; onOpenChange: (v: boolean) => void; defaultRole?: Role }) {
   const store = useStore();
-  const empty = { name: "", title: "", company: "", email: "", role: defaultRole, group: "partner" as SpeakerGroup };
+  const empty = { name: "", title: "", company: "", email: "", role: defaultRole, group: "partner" as SpeakerGroup, adminType: "sponsors" as AdminType };
   const [f, setF] = React.useState(empty);
   const [result, setResult] = React.useState<{ p: Participant; token: string } | null>(null);
   const [error, setError] = React.useState("");
@@ -96,6 +97,7 @@ export function AddPerson({ open, onOpenChange, defaultRole = "speaker" }: { ope
                 email: f.email.trim(),
                 role: f.role,
                 group: f.role === "speaker" ? f.group : undefined,
+                adminType: f.role === "admin" ? f.adminType : undefined,
               });
               if ("error" in r) setError(r.error);
               else setResult({ p: r.participant, token: r.token });
@@ -128,6 +130,18 @@ export function AddPerson({ open, onOpenChange, defaultRole = "speaker" }: { ope
                   ))}
                 </NativeSelect>
               </div>
+              {f.role === "admin" && (
+                <div className="space-y-1.5">
+                  <Label htmlFor="adminType">Admin type</Label>
+                  <NativeSelect id="adminType" value={f.adminType} onChange={(e) => setF({ ...f, adminType: e.target.value as AdminType })}>
+                    {(Object.keys(ADMIN_TYPE_LABEL) as AdminType[]).map((t) => (
+                      <option key={t} value={t}>
+                        {ADMIN_TYPE_LABEL[t]}
+                      </option>
+                    ))}
+                  </NativeSelect>
+                </div>
+              )}
               {f.role === "speaker" && (
                 <div className="space-y-1.5">
                   <Label htmlFor="group">Speaker group</Label>

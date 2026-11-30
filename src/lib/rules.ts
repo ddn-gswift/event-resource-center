@@ -1,4 +1,4 @@
-import type { Deliverable, DeliverableType, FileMeta, Status } from "./types";
+import type { Deliverable, DeliverableType, FileMeta, KitSlot, PackageTemplate, Participant, Status } from "./types";
 
 // ---------- Dates (YYYY-MM-DD strings, compared lexically) ----------
 
@@ -46,7 +46,7 @@ export function dueLabel(due: string): string {
 
 export interface TypeInfo {
   label: string;
-  input: "file" | "file_or_link" | "form" | "proof";
+  input: "file" | "file_or_link" | "form" | "proof" | "kit" | "pop_delivery";
   /** Allowed extensions, lower case, no dot. */
   formats: string[];
   maxBytes: number;
@@ -58,6 +58,13 @@ export const HEADSHOT_MIN = 2048;
 export const LOGO_PNG_MIN_LONG_EDGE = 2048;
 
 export const TYPE_INFO: Record<DeliverableType, TypeInfo> = {
+  brand_kit: {
+    label: "Brand files",
+    input: "kit",
+    formats: [],
+    maxBytes: 0,
+    rules: "Logos in full color and knockout (white), plus brand guidelines, in one place. Each file is checked as it arrives.",
+  },
   profile: { label: "Profile details", input: "form", formats: [], maxBytes: 0, rules: "Preferred name, title and company, as they should appear on screen and print." },
   logo_full: {
     label: "Logo, full color",
@@ -97,11 +104,39 @@ export const TYPE_INFO: Record<DeliverableType, TypeInfo> = {
   },
   artwork: { label: "Artwork files", input: "file_or_link", formats: ["pdf", "ai", "eps", "psd", "tif", "tiff"], maxBytes: 2048 * MB, rules: "Print-ready PDF, AI, EPS, PSD or TIFF. Large files by link." },
   proof: { label: "Proof approval", input: "proof", formats: ["pdf", "png", "jpg", "jpeg"], maxBytes: 200 * MB, rules: "DDN posts a proof. Approve it or request changes by the due date." },
+  pop_report: {
+    label: "Proof of performance",
+    input: "pop_delivery",
+    formats: ["jpg", "jpeg", "png", "mp4", "mov", "pdf", "zip"],
+    maxBytes: 4096 * MB,
+    rules: "Photos, video and reports from the show, posted by DDN after the event. Large sets by link (Suite, Box, Drive).",
+  },
   pop_form: { label: "POP requirements", input: "form", formats: [], maxBytes: 0, rules: "What proof of performance you need, in your words. Feeds our POP shot list for show week." },
 };
 
+/** Sponsor admins edit sponsor packages, speaker admins edit speaker packages. "All" admins edit both. */
+export function canEditPackage(me: Participant | null, kind: PackageTemplate["kind"]) {
+  if (me?.role !== "admin") return false;
+  const t = me.adminType ?? "all";
+  return t === "all" || (t === "sponsors" && kind === "sponsor") || (t === "speakers" && kind === "speaker");
+}
+
 /** Asked once per sponsor, not once per area. */
-export const SPONSOR_LEVEL_TYPES: DeliverableType[] = ["logo_full", "logo_knockout", "brand_guidelines"];
+export const SPONSOR_LEVEL_TYPES: DeliverableType[] = ["brand_kit", "logo_full", "logo_knockout", "brand_guidelines"];
+
+/** Each brand kit slot is checked with the rules of the matching single-file type. */
+export const KIT_SLOTS: Record<KitSlot, { label: string; checkAs: DeliverableType; allowLink: boolean }> = {
+  logo_full: { label: "Logo, full color", checkAs: "logo_full", allowLink: false },
+  logo_knockout: { label: "Logo, knockout (white)", checkAs: "logo_knockout", allowLink: false },
+  guidelines: { label: "Brand guidelines", checkAs: "brand_guidelines", allowLink: true },
+};
+
+/** Latest submission per slot, for a brand kit item. */
+export function kitProgress(d: Deliverable) {
+  const slots = d.slots ?? [];
+  const latest = Object.fromEntries(slots.map((sl) => [sl, [...d.submissions].reverse().find((s) => s.slot === sl)])) as Record<KitSlot, Deliverable["submissions"][number] | undefined>;
+  return { slots, latest, filled: slots.filter((sl) => latest[sl]).length };
+}
 
 export const STATUS_LABEL: Record<Status, string> = {
   not_started: "Not started",
@@ -111,18 +146,25 @@ export const STATUS_LABEL: Record<Status, string> = {
   approved_with_changes: "Approved with changes",
   changes_requested: "Changes requested",
   proof_ready: "Proof ready",
+  delivered: "Delivered",
 };
 
 /** Statuses a reviewer can set on a file or form deliverable. */
 export const REVIEW_STATUSES: Status[] = ["in_review", "approved", "approved_with_changes", "changes_requested"];
 
 export function isDone(d: Deliverable) {
-  return d.status === "approved" || d.status === "approved_with_changes";
+  return d.status === "approved" || d.status === "approved_with_changes" || d.status === "delivered";
+}
+
+/** POP delivery opens once the show is over, or when an admin marks it wrapped. */
+export function isPopUnlocked(ev: { endDate: string; wrapped?: boolean }) {
+  return !!ev.wrapped || today() > ev.endDate;
 }
 
 /** Who holds the next move on a deliverable. */
 export function nextMove(d: Deliverable): "participant" | "ddn" | "done" {
   if (isDone(d)) return "done";
+  if (d.type === "pop_report") return "ddn";
   if (d.type === "proof") {
     return d.status === "proof_ready" ? "participant" : "ddn";
   }
@@ -137,6 +179,7 @@ export function isOverdue(d: Deliverable, onDate = today()) {
 
 /** Uploads lock the day after the due date unless an admin reopens. */
 export function isLocked(d: Deliverable, onDate = today()) {
+  if (d.type === "pop_report") return false;
   return onDate > d.dueDate && !d.reopened && !isDone(d);
 }
 

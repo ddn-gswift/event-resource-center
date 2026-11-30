@@ -1,11 +1,15 @@
-import { addDays, SPONSOR_LEVEL_TYPES, today, TYPE_INFO } from "./rules";
+import { addDays, today } from "./rules";
+import { sessionItems, sponsorshipItems } from "./generate";
 import type {
   Activity,
   AppState,
   Deliverable,
   DeliverableType,
+  KitSlot,
+  DeadlineKey,
   EventRecord,
   LogEntry,
+  PackageItem,
   PackageTemplate,
   Participant,
   Session,
@@ -13,7 +17,7 @@ import type {
   SubmissionContent,
 } from "./types";
 
-export const STATE_VERSION = 6;
+export const STATE_VERSION = 8;
 
 /**
  * Sample data built from SC26 Chicago: real activities and venues,
@@ -34,10 +38,9 @@ export function buildSeed(): AppState {
     startDate: S,
     endDate: addDays(S, 3),
     timezoneLabel: "Central",
-    defaultDeadlines: { print: 28, proof: 21, speaker_profile: 14, pop: 14, digital: 10, deck: 7 },
+    defaultDeadlines: { print: 28, proof: 21, speaker_profile: 14, pop: 14, digital: 10, deck: 7, pop_delivery: 14 },
     note: "SC26 activities and venues. All people and sponsor names are placeholders. Dates shift so the show is always about 3 weeks out.",
   };
-  const due = (k: keyof EventRecord["defaultDeadlines"]) => addDays(S, -ev.defaultDeadlines[k]);
 
   const activities: Activity[] = [
     {
@@ -63,6 +66,7 @@ export function buildSeed(): AppState {
       where: "Booth",
       place: "Booth 4211, demo zone",
       usedBy: "Sponsors",
+      schedule: [0, 1, 2].map((i) => ({ date: addDays(S, i + 1), start: "10:00", end: "18:00", label: "Exhibit hall open" })).concat([{ date: S, start: "19:00", end: "21:00", label: "Opening gala on the exhibit floor" }]),
       guidelines: [
         "Sponsoring the demo zone means staffing it, every show hour.",
         "Content as PPTX or MP4.",
@@ -77,6 +81,7 @@ export function buildSeed(): AppState {
       where: "Booth",
       place: "Booth 4211, Perks counter",
       usedBy: "Sponsors",
+      schedule: [0, 1, 2].map((i) => ({ date: addDays(S, i + 1), start: "10:00", end: "18:00", label: "Exhibit hall open" })).concat([{ date: S, start: "19:00", end: "21:00", label: "Opening gala on the exhibit floor" }]),
       guidelines: ["Logo on the Perks counter signage, built by DDN.", "Loop on the two hospitality screens, MP4, 16:9, no audio."],
     },
     {
@@ -86,6 +91,7 @@ export function buildSeed(): AppState {
       where: "Booth",
       place: "Booth 4211, column tower",
       usedBy: "Sponsors",
+      schedule: [0, 1, 2].map((i) => ({ date: addDays(S, i + 1), start: "10:00", end: "18:00", label: "Exhibit hall open" })).concat([{ date: S, start: "19:00", end: "21:00", label: "Opening gala on the exhibit floor" }]),
       guidelines: ["Column tower LED faces are 1536 x 1152px.", "MP4 loop, 15 to 30 seconds, no audio.", "DDN lockup holds the top panel."],
     },
     {
@@ -95,6 +101,10 @@ export function buildSeed(): AppState {
       where: "Off floor",
       place: "Revel Motor Row, 2400 S Michigan Ave",
       usedBy: "Speakers, sponsors",
+      schedule: [
+        { date: S, start: "09:00", end: "16:30", label: "Customer Workshop and CAB", noSponsors: true },
+        { date: S, start: "13:00", end: "16:30", label: "Partner Promenade" },
+      ],
       guidelines: [
         "Monday, all day. Customer Workshop and CAB 9am to 4:30pm. Partner Promenade and Lightning Talks 1pm to 4:30pm.",
         "Lightning talks are 10 minutes. PPTX only.",
@@ -108,6 +118,7 @@ export function buildSeed(): AppState {
       where: "Off floor",
       place: "Celeste, 111 W Hubbard St",
       usedBy: "Sponsors",
+      schedule: [{ date: addDays(S, 1), start: "19:00", end: "01:00", label: "DDN After Dark" }],
       guidelines: [
         "Tuesday, 7pm to 1am. Four floors, four experiences.",
         "Each sponsored floor reads \"DDN After Dark, supported by <Sponsor>\".",
@@ -119,10 +130,11 @@ export function buildSeed(): AppState {
   const P = (p: Participant) => p;
   const participants: Participant[] = [
     // Admins
-    P({ id: "p_admin_brand", name: "Alex Morgan", title: "Head of Brand", company: "DDN", email: "alex.morgan@example.com", role: "admin", owns: "brand" }),
-    P({ id: "p_admin_partner", name: "Jordan Reyes", title: "Partner speakers", company: "DDN", email: "jordan.reyes@example.com", role: "admin", owns: "partner" }),
-    P({ id: "p_admin_ddn", name: "Casey Lin", title: "DDN speakers", company: "DDN", email: "casey.lin@example.com", role: "admin", owns: "ddn" }),
-    P({ id: "p_admin_customer", name: "Riley Brooks", title: "Customer speakers", company: "DDN", email: "riley.brooks@example.com", role: "admin", owns: "customer" }),
+    P({ id: "p_admin_brand", name: "Alex Morgan", title: "Head of Brand", company: "DDN", email: "alex.morgan@example.com", role: "admin", owns: "brand", adminType: "all" }),
+    P({ id: "p_admin_partner", name: "Jordan Reyes", title: "Partner speakers", company: "DDN", email: "jordan.reyes@example.com", role: "admin", owns: "partner", adminType: "speakers" }),
+    P({ id: "p_admin_ddn", name: "Casey Lin", title: "DDN speakers", company: "DDN", email: "casey.lin@example.com", role: "admin", owns: "ddn", adminType: "speakers" }),
+    P({ id: "p_admin_customer", name: "Riley Brooks", title: "Customer speakers", company: "DDN", email: "riley.brooks@example.com", role: "admin", owns: "customer", adminType: "speakers" }),
+    P({ id: "p_admin_events", name: "Taylor Quinn", title: "Events, sponsors", company: "DDN", email: "taylor.quinn@example.com", role: "admin", adminType: "sponsors" }),
     // Speakers (placeholder names)
     P({ id: "sp_whitfield", name: "Dana Whitfield", title: "Product Lead, AI Infrastructure", company: "Stratus Cloud", email: "dana.whitfield@example.com", role: "speaker", group: "partner" }),
     P({ id: "sp_osei", name: "Marcus Osei", title: "Solutions Architect", company: "Vector Compute", email: "marcus.osei@example.com", role: "speaker", group: "partner" }),
@@ -150,17 +162,39 @@ export function buildSeed(): AppState {
     { id: "s_th5", eventId: ev.id, activityId: "a_theater", title: "Lumen Labs on DDN", date: addDays(S, 2), start: "17:00", end: "17:20", place: "Booth 4211 theater", speakerIds: ["sp_park"] },
   ];
 
-  const D = (type: DeliverableType, label: string, deadline: keyof EventRecord["defaultDeadlines"], extra: Partial<PackageTemplate["deliverables"][number]> = {}) => ({
-    type,
-    label,
-    deadline,
-    ...extra,
-  });
-  const logos = [D("logo_full", "Logo, full color", "print"), D("logo_knockout", "Logo, knockout (white)", "print")];
+  const D = (type: DeliverableType, label: string, deadline: DeadlineKey, extra: Partial<PackageItem> = {}): PackageItem => ({ type, label, deadline, ...extra });
+  // Logos and guidelines arrive together as one task.
+  const popReport = D("pop_report", "Proof of performance", "pop_delivery");
+  const brandFiles = D("brand_kit", "Brand files", "print", { slots: ["logo_full", "logo_knockout", "guidelines"] });
+  const speakerItems = (deck: string) => [
+    D("profile", "Profile details", "speaker_profile", { per: "speaker" }),
+    D("headshot", "Headshot", "speaker_profile", { per: "speaker" }),
+    D("brand_kit", "Company logos", "speaker_profile", { per: "speaker", externalOnly: true, slots: ["logo_full", "logo_knockout"] }),
+    D("deck", deck, "deck", { per: "session" }),
+  ];
 
   const packages: PackageTemplate[] = [
+    // Speaker packages: what each speaker owes, per activity. Edited by speaker admins.
+    {
+      id: "pk_sp_theater",
+      kind: "speaker",
+      activityId: "a_theater",
+      name: "Booth theater speaker",
+      particulars: ["20 minute slot on the booth theater LED wall.", "Recorded and posted to YouTube."],
+      deliverables: speakerItems("Deck"),
+    },
+    {
+      id: "pk_sp_lightning",
+      kind: "speaker",
+      activityId: "a_conv",
+      name: "Convergence lightning talk",
+      particulars: ["10 minute lightning talk on the Convergence main stage."],
+      deliverables: speakerItems("Deck"),
+    },
+    // Sponsor packages: what a sponsor gets and owes. Edited by sponsor admins.
     {
       id: "pk_demo",
+      kind: "sponsor",
       activityId: "a_demo",
       name: "Demo zone station",
       particulars: [
@@ -171,29 +205,31 @@ export function buildSeed(): AppState {
         "Half-height demo zone print panel, built by DDN from your logo.",
       ],
       deliverables: [
-        ...logos,
-        D("brand_guidelines", "Brand guidelines", "digital"),
+        brandFiles,
         D("video_loop", "Demo content (PPTX or MP4)", "digital", { formats: ["pptx", "mp4"] }),
         D("proof", "Demo zone print panel proof", "proof"),
-        D("pop_form", "POP requirements", "pop"),
+        D("pop_form", "POP requirements", "pop"), popReport,
       ],
     },
     {
       id: "pk_column",
+      kind: "sponsor",
       activityId: "a_column",
       name: "Column takeover",
       particulars: ["Two faces of the column tower, all show hours.", "MP4 loop, 1536 x 1152px per face, 15 to 30 seconds, no audio.", "DDN lockup holds the top panel."],
-      deliverables: [...logos, D("brand_guidelines", "Brand guidelines", "digital"), D("video_loop", "Column loop (MP4)", "digital"), D("pop_form", "POP requirements", "pop")],
+      deliverables: [brandFiles, D("video_loop", "Column loop (MP4)", "digital"), D("pop_form", "POP requirements", "pop"), popReport],
     },
     {
       id: "pk_hosp",
+      kind: "sponsor",
       activityId: "a_hosp",
       name: "Hospitality sponsor",
       particulars: ["Logo on the Perks counter signage, built by DDN.", "Loop on the two hospitality screens, MP4, 16:9, no audio."],
-      deliverables: [...logos, D("video_loop", "Hospitality screen loop (MP4)", "digital"), D("proof", "Perks signage proof", "proof"), D("pop_form", "POP requirements", "pop")],
+      deliverables: [brandFiles, D("video_loop", "Hospitality screen loop (MP4)", "digital"), D("proof", "Perks signage proof", "proof"), D("pop_form", "POP requirements", "pop"), popReport],
     },
     {
       id: "pk_promenade",
+      kind: "sponsor",
       activityId: "a_conv",
       name: "Partner Promenade",
       particulars: [
@@ -201,25 +237,19 @@ export function buildSeed(): AppState {
         "Bring your own pull-up if you like. DDN provides one in Convergence theme regardless.",
         "Logo on the Convergence partner wall and landing page.",
       ],
-      deliverables: [
-        ...logos,
-        D("brand_guidelines", "Brand guidelines", "digital"),
-        D("proof", "Convergence pull-up proof", "proof"),
-        D("pop_form", "POP requirements", "pop"),
-      ],
+      deliverables: [brandFiles, D("proof", "Convergence pull-up proof", "proof"), D("pop_form", "POP requirements", "pop"), popReport],
     },
     {
       id: "pk_afterdark",
+      kind: "sponsor",
       activityId: "a_after",
       name: "After Dark floor sponsor",
-      particulars: [
-        "One floor at Celeste, branded \"DDN After Dark, supported by <Sponsor>\".",
-        "DDN builds the floor branding: mirrors, coasters, table cards, gobo.",
-      ],
-      deliverables: [...logos, D("brand_guidelines", "Brand guidelines", "digital"), D("proof", "Floor branding proof", "proof"), D("pop_form", "POP requirements", "pop")],
+      particulars: ["One floor at Celeste, branded \"DDN After Dark, supported by <Sponsor>\".", "DDN builds the floor branding: mirrors, coasters, table cards, gobo."],
+      deliverables: [brandFiles, D("proof", "Floor branding proof", "proof"), D("pop_form", "POP requirements", "pop"), popReport],
     },
   ];
 
+  // Sponsorship particulars hold only what's specific to this sponsor. The package's particulars show above them.
   const sponsorships: Sponsorship[] = [
     { id: "sh_stratus_demo", eventId: ev.id, activityId: "a_demo", packageId: "pk_demo", sponsor: "Stratus Cloud", particulars: [], contactIds: ["sc_ng", "sc_carter"], onSiteContact: "Taylor Quinn, DDN events" },
     { id: "sh_stratus_prom", eventId: ev.id, activityId: "a_conv", packageId: "pk_promenade", sponsor: "Stratus Cloud", particulars: [], contactIds: ["sc_ng"], onSiteContact: "Taylor Quinn, DDN events" },
@@ -229,81 +259,14 @@ export function buildSeed(): AppState {
     { id: "sh_northwind_ad", eventId: ev.id, activityId: "a_after", packageId: "pk_afterdark", sponsor: "Northwind Compute", particulars: ["Floor 1, Whiskey Bar. 50 seated or 125 cocktail-style."], contactIds: ["sc_haddad"] },
     { id: "sh_contoso_ad", eventId: ev.id, activityId: "a_after", packageId: "pk_afterdark", sponsor: "Contoso Systems", particulars: ["Floor 3, Disco. 75 to 90 cocktail-style."], contactIds: ["sc_brandt"] },
   ];
-  for (const sh of sponsorships) {
-    const pk = packages.find((p) => p.id === sh.packageId)!;
-    sh.particulars = [...pk.particulars, ...sh.particulars];
-  }
 
-  // ---- Deliverables ----
-  const deliverables: Deliverable[] = [];
+  // ---- Deliverables, generated from the packages ----
   let n = 0;
-  const reviewerFor = (group?: string) =>
-    group === "partner" ? "p_admin_partner" : group === "ddn" ? "p_admin_ddn" : group === "customer" ? "p_admin_customer" : "p_admin_brand";
-
-  for (const s of sessions) {
-    for (const spId of s.speakerIds) {
-      const sp = participants.find((p) => p.id === spId)!;
-      const per = (type: DeliverableType) =>
-        deliverables.push({
-          id: `d${++n}`,
-          eventId: ev.id,
-          ownerType: "session",
-          ownerId: s.id,
-          participantId: sp.id,
-          type,
-          label: TYPE_INFO[type].label,
-          dueDate: due("speaker_profile"),
-          status: "not_started",
-          reviewerId: "p_admin_brand",
-          submissions: [],
-          comments: [],
-        });
-      per("profile");
-      per("headshot");
-      if (sp.company !== "DDN") {
-        per("logo_full");
-        per("logo_knockout");
-      }
-    }
-    const lead = participants.find((p) => p.id === s.speakerIds[0]);
-    deliverables.push({
-      id: `d${++n}`,
-      eventId: ev.id,
-      ownerType: "session",
-      ownerId: s.id,
-      type: "deck",
-      label: "Deck",
-      dueDate: due("deck"),
-      status: "not_started",
-      reviewerId: reviewerFor(lead?.group),
-      submissions: [],
-      comments: [],
-    });
-  }
-  const haveBrandFiles = new Set<string>();
-  for (const sh of sponsorships) {
-    const pk = packages.find((p) => p.id === sh.packageId)!;
-    for (const item of pk.deliverables) {
-      const sponsorLevel = SPONSOR_LEVEL_TYPES.includes(item.type);
-      if (sponsorLevel && haveBrandFiles.has(`${sh.sponsor}|${item.type}`)) continue;
-      if (sponsorLevel) haveBrandFiles.add(`${sh.sponsor}|${item.type}`);
-      deliverables.push({
-        sponsorLevel,
-        id: `d${++n}`,
-        eventId: ev.id,
-        ownerType: "sponsorship",
-        ownerId: sh.id,
-        type: item.type,
-        label: item.label,
-        dueDate: due(item.deadline),
-        status: "not_started",
-        reviewerId: "p_admin_brand",
-        formats: item.formats,
-        submissions: [],
-        comments: [],
-      });
-    }
-  }
+  const nextId = () => `d${++n}`;
+  const ctx = { events: [ev], packages, participants, sessions, sponsorships, deliverables: [] as Deliverable[] };
+  for (const s of sessions) ctx.deliverables.push(...sessionItems(ctx, s, nextId));
+  for (const sh of sponsorships) ctx.deliverables.push(...sponsorshipItems(ctx, sh, nextId));
+  const deliverables = ctx.deliverables;
 
   // ---- Seed some history so every state shows up ----
   const log: LogEntry[] = [];
@@ -316,9 +279,9 @@ export function buildSeed(): AppState {
   let sub = 0;
   const find = (owner: string, type: DeliverableType, participantId?: string) =>
     deliverables.find((d) => d.ownerId === owner && d.type === type && (!participantId || d.participantId === participantId))!;
-  const submit = (d: Deliverable, by: string, content: SubmissionContent, at: string, isProof = false) => {
-    d.submissions.push({ id: `sub${++sub}`, at, by, content, isProof });
-    log.push({ id: `l${log.length + 1}`, at, by, action: isProof ? "Posted proof" : "Submitted", deliverableId: d.id });
+  const submit = (d: Deliverable, by: string, content: SubmissionContent, at: string, isProof = false, slot?: KitSlot) => {
+    d.submissions.push({ id: `sub${++sub}`, at, by, content, isProof, slot });
+    log.push({ id: `l${log.length + 1}`, at, by, action: isProof ? "Posted proof" : slot ? `Added ${slot.replace("_", " ")}` : "Submitted", deliverableId: d.id });
   };
   const status = (d: Deliverable, s: Deliverable["status"], by: string, at: string, comment?: string) => {
     d.status = s;
@@ -327,35 +290,29 @@ export function buildSeed(): AppState {
   };
   const file = (name: string, size: number, mime: string, width?: number, height?: number): SubmissionContent => ({ kind: "file", name, size, mime, width, height });
 
-  // Stratus Cloud demo zone
-  let d = find("sh_stratus_demo", "logo_full");
-  submit(d, "sc_ng", file("StratusCloud_logo_fullcolor.svg", 18_400, "image/svg+xml"), ago(9));
-  status(d, "approved", "p_admin_brand", ago(8));
-  d = find("sh_stratus_demo", "logo_knockout");
-  submit(d, "sc_ng", file("StratusCloud_logo_white.png", 410_000, "image/png", 2400, 400), ago(9));
-  status(d, "changes_requested", "p_admin_brand", ago(8), "This is the full-color mark on a transparent background. We need the all-white version for the dark print panel.");
+  // Stratus Cloud: brand files in, but the white logo was the color one. Sent back.
+  let d = find("sh_stratus_demo", "brand_kit");
+  submit(d, "sc_ng", file("StratusCloud_logo_fullcolor.svg", 18_400, "image/svg+xml"), ago(9), false, "logo_full");
+  submit(d, "sc_ng", file("StratusCloud_logo_white.png", 410_000, "image/png", 2400, 400), ago(9), false, "logo_knockout");
+  submit(d, "sc_carter", { kind: "link", url: "https://drive.example.com/stratus-cloud-brand-guidelines" }, ago(7), false, "guidelines");
+  status(d, "changes_requested", "p_admin_brand", ago(6), "Full color logo and guidelines are good. The white logo is the full-color mark on a transparent background. We need the all-white version for the dark print panel.");
   d.reopened = true;
-  d = find("sh_stratus_demo", "brand_guidelines");
-  submit(d, "sc_carter", { kind: "link", url: "https://drive.example.com/stratus-cloud-brand-guidelines" }, ago(7));
-  status(d, "approved", "p_admin_brand", ago(6));
   d = find("sh_stratus_demo", "proof");
   submit(d, "p_admin_brand", file("SC26_DemoZone_StratusCloud_panel_v1.pdf", 3_200_000, "application/pdf"), ago(1, 15), true);
   d.status = "proof_ready";
 
-  // Vector Compute Promenade: logos in, proof still with DDN
-  d = find("sh_vector_prom", "logo_full");
-  submit(d, "sc_chen", file("VectorCompute_logo_horizontal.ai", 1_100_000, "application/postscript"), ago(12));
-  status(d, "approved", "p_admin_brand", ago(11), "Current mark. Good.");
-  d = find("sh_vector_prom", "logo_knockout");
-  submit(d, "sc_chen", file("VectorCompute_logo_horizontal_white.ai", 1_000_000, "application/postscript"), ago(12));
-  status(d, "approved", "p_admin_brand", ago(11));
+  // Vector Compute: brand files approved, proof still with DDN
+  d = find("sh_vector_prom", "brand_kit");
+  submit(d, "sc_chen", file("VectorCompute_logo_horizontal.ai", 1_100_000, "application/postscript"), ago(12), false, "logo_full");
+  submit(d, "sc_chen", file("VectorCompute_logo_horizontal_white.ai", 1_000_000, "application/postscript"), ago(12), false, "logo_knockout");
+  submit(d, "sc_chen", { kind: "link", url: "https://box.example.com/vector-compute-brand" }, ago(12), false, "guidelines");
+  status(d, "approved", "p_admin_brand", ago(11), "Current marks. Good.");
 
-  // Contoso column: logos submitted, waiting on review
-  d = find("sh_contoso_col", "logo_full");
-  submit(d, "sc_brandt", file("contoso_logo.eps", 640_000, "application/postscript"), ago(5));
-  d.status = "submitted";
-  d = find("sh_contoso_col", "logo_knockout");
-  submit(d, "sc_brandt", file("contoso_logo_knockout.eps", 610_000, "application/postscript"), ago(5));
+  // Contoso: brand files in, waiting on review
+  d = find("sh_contoso_col", "brand_kit");
+  submit(d, "sc_brandt", file("contoso_logo.eps", 640_000, "application/postscript"), ago(5), false, "logo_full");
+  submit(d, "sc_brandt", file("contoso_logo_knockout.eps", 610_000, "application/postscript"), ago(5), false, "logo_knockout");
+  submit(d, "sc_brandt", file("Contoso_Brand_Guidelines_2026.pdf", 8_400_000, "application/pdf"), ago(5), false, "guidelines");
   d.status = "submitted";
 
   // Speakers

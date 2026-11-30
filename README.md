@@ -8,13 +8,20 @@ This is a proof of concept. All data is mock data, seeded from SC26 Chicago and 
 
 Sign in from the demo accounts list, or enter a seeded email (for example `dana.whitfield@example.com`) to see the magic-link step.
 
-- **Admin** (Alex, Jordan, Casey, Riley):
-  - **Sponsors**: one card per sponsor. Each sponsor page has brand files (logos, guidelines, asked once) then a section per area (Demo zone, Convergence…).
-  - **Speakers**: sessions by day, each with its speakers and their items. Edit time, place or speakers on the fly. CSV export of sessions with deck links.
-  - **All items**: the flat list, filterable, for chasing.
-  - **Admin**: directory with sign-in links, activity log, package templates.
+- **Admin**: Alex (sponsors and speakers), Taylor (sponsor admin), Jordan, Casey, Riley (speaker admins, one per speaker group).
+  - **Agenda** (first tab): everything in time order. Sessions, show hours, Convergence and After Dark with their sponsors. Edit or add sessions, export CSV.
+  - **Sponsors**: one card per sponsor. Brand files once, a section per area, then proof of performance, which stays locked until the event wraps.
+  - **Speakers**: by person, grouped by speaker group and owner. Each speaker has a page with their sessions and items.
+  - **All items**: the flat list, for chasing.
+  - **Admin**: event (mark wrapped to open POP), directory, packages, activity log.
 - **Speaker** (Dana Whitfield, Lena Park…): one card per session with guidelines and the items owed.
-- **Sponsor contact** (Rachel Ng, Omar Haddad…): one card for the sponsor, broken down by area, with proofs to approve.
+- **Sponsor contact** (Rachel Ng, Omar Haddad…): one card for the sponsor, broken down by area, with proofs to approve and POP files once sent.
+
+**Files**: uploads are kept in the browser (IndexedDB) so they can be opened. Images, video and PDFs preview in place, everything else downloads. Anyone can delete their own file until the item locks or is approved. Admins can delete any file. Seeded sample files have nothing to open.
+
+**Brand files**: one item with full color logo, knockout (white) logo, and brand guidelines (upload or link). Asked once per sponsor. Speakers from outside DDN get "Company logos" with the two logos.
+
+**Packages**: sponsor admins edit sponsor packages, speaker admins edit speaker packages, "all" admins edit both. Items added to a package flow to everyone already on it. Removed items stay on existing sponsors and speakers.
 
 **Temporary view switcher:** signed in as Alex Morgan, the amber "View as" menu in the header switches to any admin, speaker or sponsor contact, and back. Remove before real use (`ViewSwitcher` in `src/components/app-shell.tsx`).
 

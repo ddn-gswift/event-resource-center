@@ -3,10 +3,11 @@
 import * as React from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { AlertCircleIcon, CheckCircle2Icon, FileIcon, LinkIcon, LockIcon } from "lucide-react";
+import { AlertCircleIcon, CheckCircle2Icon, FileIcon, LockIcon, SendIcon } from "lucide-react";
 import { deliverablesFor, ownerLabel, personName, useStore } from "@/lib/store";
 import { RequireRole } from "@/components/app-shell";
 import { DueText, StatusBadge } from "@/components/status";
+import { FileList } from "@/components/file-list";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -18,55 +19,60 @@ import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import {
   checkFile,
   checkLink,
-  describeContent,
+  formatDate,
   formatDateTime,
   isDone,
   isLocked,
+  isPopUnlocked,
+  KIT_SLOTS,
+  kitProgress,
   nextMove,
   REVIEW_STATUSES,
   STATUS_LABEL,
   TYPE_INFO,
 } from "@/lib/rules";
-import type { Deliverable, Participant, Status, SubmissionContent } from "@/lib/types";
+import type { Deliverable, DeliverableType, KitSlot, Participant, Status, Submission, SubmissionContent } from "@/lib/types";
 
-// ---------- Participant inputs ----------
+type Accept = (c: SubmissionContent, file?: File) => void;
 
-function FileDrop({ d, onAccepted, label = "Choose file" }: { d: Deliverable; onAccepted: (c: SubmissionContent) => void; label?: string }) {
+// ---------- Inputs ----------
+
+function FileDrop({ checkAs, formats, deliverableId, onAccepted, label = "Choose file" }: { checkAs: DeliverableType; formats?: string[]; deliverableId: string; onAccepted: Accept; label?: string }) {
   const { logEvent } = useStore();
   const [errors, setErrors] = React.useState<string[]>([]);
   const [checking, setChecking] = React.useState(false);
   const inputRef = React.useRef<HTMLInputElement>(null);
-  const formats = (d.formats?.length ? d.formats : TYPE_INFO[d.type].formats).map((f) => "." + f).join(",");
+  const accept = (formats?.length ? formats : TYPE_INFO[checkAs].formats).map((f) => "." + f).join(",");
 
   const onFile = async (file?: File) => {
     if (!file) return;
     setChecking(true);
     setErrors([]);
-    const r = await checkFile(d, file);
+    const r = await checkFile({ type: checkAs, formats }, file);
     setChecking(false);
     if (inputRef.current) inputRef.current.value = "";
     if (!r.ok) {
       setErrors(r.errors);
-      logEvent("Upload bounced by QC", d.id, `${file.name}: ${r.errors.join(" ")}`);
+      logEvent("Upload bounced by QC", deliverableId, `${file.name}: ${r.errors.join(" ")}`);
       return;
     }
-    onAccepted(r.meta);
+    onAccepted(r.meta, file);
   };
 
   return (
     <div className="space-y-3">
       <label
-        className="hover:bg-muted/50 flex cursor-pointer flex-col items-center justify-center gap-2 rounded-lg border border-dashed px-4 py-8 text-center"
+        className="hover:bg-muted/50 flex cursor-pointer flex-col items-center justify-center gap-1.5 rounded-lg border border-dashed px-4 py-5 text-center"
         onDragOver={(e) => e.preventDefault()}
         onDrop={(e) => {
           e.preventDefault();
           onFile(e.dataTransfer.files?.[0]);
         }}
       >
-        <FileIcon className="text-muted-foreground size-6" />
+        <FileIcon className="text-muted-foreground size-5" />
         <span className="text-sm font-medium">{checking ? "Checking file…" : label}</span>
-        <span className="text-muted-foreground text-xs">Drop a file here or click. Accepted: {formats.replace(/,/g, ", ")}</span>
-        <input ref={inputRef} type="file" accept={formats} className="sr-only" onChange={(e) => onFile(e.target.files?.[0])} />
+        <span className="text-muted-foreground text-xs">Drop a file here or click. Accepted: {accept.replace(/,/g, ", ")}</span>
+        <input ref={inputRef} type="file" accept={accept} className="sr-only" onChange={(e) => onFile(e.target.files?.[0])} />
       </label>
       {errors.length > 0 && (
         <Alert variant="destructive">
@@ -85,9 +91,10 @@ function FileDrop({ d, onAccepted, label = "Choose file" }: { d: Deliverable; on
   );
 }
 
-function LinkForm({ onAccepted }: { onAccepted: (c: SubmissionContent) => void }) {
+function LinkForm({ onAccepted, label = "Link (Suite, Box, Drive, Dropbox, SharePoint)" }: { onAccepted: Accept; label?: string }) {
   const [url, setUrl] = React.useState("");
   const [err, setErr] = React.useState<string | null>(null);
+  const id = React.useId();
   return (
     <form
       className="space-y-2"
@@ -101,14 +108,33 @@ function LinkForm({ onAccepted }: { onAccepted: (c: SubmissionContent) => void }
         }
       }}
     >
-      <Label htmlFor="link">Link (Suite, Box, Drive, Dropbox, SharePoint)</Label>
+      <Label htmlFor={id}>{label}</Label>
       <div className="flex gap-2">
-        <Input id="link" value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://" />
-        <Button type="submit">Submit link</Button>
+        <Input id={id} value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://" />
+        <Button type="submit">Add link</Button>
       </div>
       <p className="text-muted-foreground text-xs">Make sure the link is shared so anyone at DDN can open it.</p>
       {err && <p className="text-destructive text-sm">{err}</p>}
     </form>
+  );
+}
+
+function FileOrLink({ checkAs, formats, deliverableId, onAccepted, hasFile, allowLink = true }: { checkAs: DeliverableType; formats?: string[]; deliverableId: string; onAccepted: Accept; hasFile: boolean; allowLink?: boolean }) {
+  const drop = <FileDrop checkAs={checkAs} formats={formats} deliverableId={deliverableId} onAccepted={onAccepted} label={hasFile ? "Upload a new version" : "Choose file"} />;
+  if (!allowLink) return drop;
+  return (
+    <Tabs defaultValue="file">
+      <TabsList>
+        <TabsTrigger value="file">Upload</TabsTrigger>
+        <TabsTrigger value="link">Link</TabsTrigger>
+      </TabsList>
+      <TabsContent value="file" className="pt-2">
+        {drop}
+      </TabsContent>
+      <TabsContent value="link" className="pt-2">
+        <LinkForm onAccepted={onAccepted} />
+      </TabsContent>
+    </Tabs>
   );
 }
 
@@ -120,7 +146,7 @@ const POP_FIELDS = [
   { key: "Who receives the POP report", hint: "Name and email.", long: false },
 ];
 
-function FormInput({ d, viewer, onAccepted }: { d: Deliverable; viewer: Participant; onAccepted: (c: SubmissionContent) => void }) {
+function FormInput({ d, viewer, onAccepted }: { d: Deliverable; viewer: Participant; onAccepted: Accept }) {
   const last = [...d.submissions].reverse().find((s) => s.content.kind === "form");
   const prev = last?.content.kind === "form" ? last.content.fields : {};
   const initial: Record<string, string> =
@@ -153,188 +179,62 @@ function FormInput({ d, viewer, onAccepted }: { d: Deliverable; viewer: Particip
   );
 }
 
-// ---------- Main ----------
 
-function ItemView() {
+// ---------- Blocks per item kind ----------
+
+/** Brand kit: logos and guidelines as one task, one slot each. */
+function KitBlock({ d, canSubmit, canDelete }: { d: Deliverable; canSubmit: boolean; canDelete: (s: Submission) => boolean }) {
   const store = useStore();
-  const { state, me } = store;
-  const id = useSearchParams().get("id");
-  const d = state.deliverables.find((x) => x.id === id);
-  const [justSent, setJustSent] = React.useState<string | null>(null);
-
-  if (!me) return null;
-  if (!d) return <p className="text-muted-foreground">That item doesn&apos;t exist. <Link className="underline" href="/">Go back</Link></p>;
-
-  const isAdmin = me.role === "admin";
-  if (!isAdmin && !deliverablesFor(state, me).some((x) => x.id === d.id)) {
-    return <p className="text-muted-foreground">You don&apos;t have access to this item.</p>;
-  }
-
-  const info = TYPE_INFO[d.type];
-  const owner = ownerLabel(state, d);
-  const locked = isLocked(d);
-  const lastProof = [...d.submissions].reverse().find((s) => s.isProof);
-  const lastSubmission = [...d.submissions].reverse().find((s) => !s.isProof);
-  const sponsorship = d.ownerType === "sponsorship" ? state.sponsorships.find((s) => s.id === d.ownerId) : null;
-  const backHref = !isAdmin
-    ? "/portal/"
-    : sponsorship
-      ? `/admin/sponsor/?s=${encodeURIComponent(sponsorship.sponsor)}`
-      : `/admin/speakers/#${d.ownerId}`;
-  const backLabel = !isAdmin ? "Back" : sponsorship ? sponsorship.sponsor : "Speakers";
-  const session = d.ownerType === "session" ? state.sessions.find((s) => s.id === d.ownerId) : null;
-  const activity = state.activities.find((a) => a.id === (session?.activityId ?? state.sponsorships.find((s) => s.id === d.ownerId)?.activityId));
-
-  const submit = (c: SubmissionContent) => {
-    store.submit(d.id, c);
-    setJustSent(c.kind === "form" ? "Saved. Thanks." : "Received. It's with DDN for review.");
-  };
-
-  const canSubmit = !isAdmin && info.input !== "proof" && !locked;
-
+  const { slots, latest, filled } = kitProgress(d);
   return (
-    <div className="space-y-6">
-      <div>
-        <Link href={backHref} className="text-muted-foreground text-sm hover:underline">
-          ← {backLabel}
-        </Link>
-        <div className="mt-2 flex flex-wrap items-start justify-between gap-4">
-          <div>
-            <h1 className="text-2xl font-semibold tracking-tight">{d.label}</h1>
-            <p className="text-muted-foreground mt-1 text-sm">
-              {owner.who} · {owner.what} · {owner.activity}
-            </p>
+    <div className="space-y-5">
+      <p className="text-muted-foreground text-sm">
+        {filled} of {slots.length} in.{" "}
+        {d.status === "changes_requested"
+          ? "DDN asked for changes. See the comments and upload a new version of that file."
+          : isDone(d)
+            ? "Approved."
+            : filled === slots.length
+              ? "With DDN for review."
+              : "It goes to review once every file is in."}
+      </p>
+      {slots.map((sl: KitSlot) => {
+        const meta = KIT_SLOTS[sl];
+        const subs = d.submissions.filter((x) => x.slot === sl);
+        return (
+          <div key={sl} className="space-y-2 rounded-lg border p-4">
+            <div className="flex items-center justify-between gap-2">
+              <p className="font-medium">{meta.label}</p>
+              {latest[sl] ? <CheckCircle2Icon className="size-4 text-emerald-600" /> : <span className="text-muted-foreground text-xs">Missing</span>}
+            </div>
+            <p className="text-muted-foreground text-xs">{TYPE_INFO[meta.checkAs].rules}</p>
+            <FileList subs={subs} canDelete={canDelete} onDelete={(s) => store.deleteSubmission(d.id, s.id)} />
+            {canSubmit && (
+              <FileOrLink
+                checkAs={meta.checkAs}
+                deliverableId={d.id}
+                hasFile={subs.length > 0}
+                allowLink={meta.allowLink}
+                onAccepted={(c, f) => store.submit(d.id, c, undefined, sl, f)}
+              />
+            )}
           </div>
-          <div className="flex flex-col items-end gap-1">
-            <StatusBadge d={d} />
-            <DueText d={d} />
-          </div>
-        </div>
-      </div>
-
-      <div className="grid gap-6 lg:grid-cols-[1fr_340px]">
-        <div className="space-y-6">
-          {/* Reviewer comments sit beside the status, where the participant looks first. */}
-          {d.comments.length > 0 && (
-            <Card className={d.status === "changes_requested" ? "border-amber-300" : ""}>
-              <CardHeader>
-                <CardTitle className="text-base">Comments</CardTitle>
-              </CardHeader>
-              <CardContent className="space-y-3">
-                {[...d.comments].reverse().map((c) => (
-                  <div key={c.id} className="text-sm">
-                    <p>{c.text}</p>
-                    <p className="text-muted-foreground mt-0.5 text-xs">
-                      {personName(state, c.by)} · {formatDateTime(c.at)}
-                    </p>
-                  </div>
-                ))}
-              </CardContent>
-            </Card>
-          )}
-
-          <Card>
-            <CardHeader>
-              <CardTitle className="text-base">{info.input === "proof" ? (isAdmin ? "Proof" : "Proof to approve") : isAdmin ? "Submission" : nextMove(d) === "participant" ? "What to send" : "Your submission"}</CardTitle>
-              <CardDescription>{info.rules}{d.formats?.length ? ` Accepted here: ${d.formats.map((f) => f.toUpperCase()).join(" or ")}.` : ""}</CardDescription>
-            </CardHeader>
-            <CardContent className="space-y-4">
-              {justSent && (
-                <Alert>
-                  <CheckCircle2Icon />
-                  <AlertTitle>{justSent}</AlertTitle>
-                </Alert>
-              )}
-
-              {lastSubmission && (
-                <div className="flex items-start gap-2 rounded-md border p-3 text-sm">
-                  {lastSubmission.content.kind === "link" ? <LinkIcon className="mt-0.5 size-4 shrink-0" /> : <FileIcon className="mt-0.5 size-4 shrink-0" />}
-                  <div className="min-w-0">
-                    <p className="break-all">{describeContent(lastSubmission.content)}</p>
-                    <p className="text-muted-foreground text-xs">
-                      {personName(state, lastSubmission.by)} · {formatDateTime(lastSubmission.at)}
-                    </p>
-                  </div>
-                </div>
-              )}
-
-              {/* Proof flow */}
-              {info.input === "proof" && (
-                <ProofBlock d={d} isAdmin={isAdmin} lastProofText={lastProof ? describeContent(lastProof.content) : null} lastProofAt={lastProof?.at} />
-              )}
-
-              {!isAdmin && locked && info.input !== "proof" && (
-                <Alert>
-                  <LockIcon />
-                  <AlertTitle>Uploads are locked</AlertTitle>
-                  <AlertDescription>The due date has passed. Contact your DDN owner to reopen this item.</AlertDescription>
-                </Alert>
-              )}
-
-              {canSubmit && info.input === "file" && (
-                <>
-                  {lastSubmission && isDone(d) && <p className="text-muted-foreground text-sm">Already approved. Uploading again sends it back for review.</p>}
-                  <FileDrop d={d} onAccepted={submit} label={lastSubmission ? "Replace file" : "Choose file"} />
-                </>
-              )}
-              {canSubmit && info.input === "file_or_link" && (
-                <Tabs defaultValue="file">
-                  <TabsList>
-                    <TabsTrigger value="file">Upload</TabsTrigger>
-                    <TabsTrigger value="link">Link</TabsTrigger>
-                  </TabsList>
-                  <TabsContent value="file" className="pt-2">
-                    <FileDrop d={d} onAccepted={submit} label={lastSubmission ? "Replace file" : "Choose file"} />
-                  </TabsContent>
-                  <TabsContent value="link" className="pt-2">
-                    <LinkForm onAccepted={submit} />
-                  </TabsContent>
-                </Tabs>
-              )}
-              {canSubmit && info.input === "form" && <FormInput d={d} viewer={me} onAccepted={submit} />}
-
-              {isAdmin && !lastSubmission && info.input !== "proof" && <p className="text-muted-foreground text-sm">Nothing submitted yet.</p>}
-            </CardContent>
-          </Card>
-
-          {activity && !isAdmin && (
-            <Card>
-              <CardHeader>
-                <CardTitle className="text-base">{activity.name} guidelines</CardTitle>
-              </CardHeader>
-              <CardContent>
-                <ul className="text-muted-foreground list-disc space-y-1 pl-5 text-sm">
-                  {activity.guidelines.map((g) => (
-                    <li key={g}>{g}</li>
-                  ))}
-                </ul>
-              </CardContent>
-            </Card>
-          )}
-        </div>
-
-        <div className="space-y-6">
-          {isAdmin && <ReviewPanel key={d.id + d.status} d={d} />}
-          <HistoryCard d={d} />
-        </div>
-      </div>
+        );
+      })}
     </div>
   );
 }
 
-function ProofBlock({ d, isAdmin, lastProofText, lastProofAt }: { d: Deliverable; isAdmin: boolean; lastProofText: string | null; lastProofAt?: string }) {
+function ProofBlock({ d, isAdmin }: { d: Deliverable; isAdmin: boolean }) {
   const store = useStore();
   const [comment, setComment] = React.useState("");
   const [asking, setAsking] = React.useState(false);
+  const proofs = d.submissions.filter((s) => s.isProof);
 
   return (
     <div className="space-y-4">
-      {lastProofText ? (
-        <div className="rounded-md border p-3 text-sm">
-          <p className="text-muted-foreground mb-1 text-xs font-medium uppercase">Latest proof</p>
-          <p className="break-all">{lastProofText}</p>
-          {lastProofAt && <p className="text-muted-foreground text-xs">Posted {formatDateTime(lastProofAt)}</p>}
-        </div>
+      {proofs.length ? (
+        <FileList subs={proofs} currentLabel="Latest proof" canDelete={() => isAdmin} onDelete={(s) => store.deleteSubmission(d.id, s.id)} />
       ) : (
         <p className="text-muted-foreground text-sm">DDN hasn&apos;t posted a proof yet.</p>
       )}
@@ -370,21 +270,199 @@ function ProofBlock({ d, isAdmin, lastProofText, lastProofAt }: { d: Deliverable
 
       {isAdmin && (
         <div className="space-y-2">
-          <p className="text-sm font-medium">{lastProofText ? "Post a revised proof" : "Post proof for approval"}</p>
-          <Tabs defaultValue="file">
-            <TabsList>
-              <TabsTrigger value="file">Upload</TabsTrigger>
-              <TabsTrigger value="link">Link</TabsTrigger>
-            </TabsList>
-            <TabsContent value="file" className="pt-2">
-              <FileDrop d={d} onAccepted={(c) => store.postProof(d.id, c)} label="Choose proof file" />
-            </TabsContent>
-            <TabsContent value="link" className="pt-2">
-              <LinkForm onAccepted={(c) => store.postProof(d.id, c)} />
-            </TabsContent>
-          </Tabs>
+          <p className="text-sm font-medium">{proofs.length ? "Post a revised proof" : "Post proof for approval"}</p>
+          <FileOrLink checkAs="proof" deliverableId={d.id} hasFile={proofs.length > 0} onAccepted={(c, f) => store.postProof(d.id, c, undefined, f)} />
         </div>
       )}
+    </div>
+  );
+}
+
+/** Proof of performance: DDN posts photos, video and links after the show, then sends them to the sponsor. */
+function PopBlock({ d, isAdmin }: { d: Deliverable; isAdmin: boolean }) {
+  const store = useStore();
+  const ev = store.state.events[0];
+  const unlocked = isPopUnlocked(ev);
+  const files = d.submissions;
+
+  if (!unlocked) {
+    return (
+      <div className="bg-muted/40 text-muted-foreground flex items-start gap-3 rounded-lg border border-dashed p-4 text-sm">
+        <LockIcon className="mt-0.5 size-4 shrink-0" />
+        <p>
+          Opens after the show ends on {formatDate(ev.endDate)}.{" "}
+          {isAdmin ? "To open it sooner, mark the event wrapped on the Admin tab." : "DDN will post photos, video and reports here."}
+        </p>
+      </div>
+    );
+  }
+
+  if (!isAdmin) {
+    if (d.status !== "delivered") return <p className="text-muted-foreground text-sm">DDN is putting your proof of performance together. It will appear here by {formatDate(d.dueDate)}.</p>;
+    return <FileList subs={files} currentLabel={null} canDelete={() => false} onDelete={() => {}} />;
+  }
+
+  return (
+    <div className="space-y-4">
+      <FileList subs={files} currentLabel={null} canDelete={() => true} onDelete={(s) => store.deleteSubmission(d.id, s.id)} />
+      <FileOrLink checkAs="pop_report" deliverableId={d.id} hasFile={false} onAccepted={(c, f) => store.submit(d.id, c, undefined, undefined, f)} />
+      <div className="flex items-center gap-3 border-t pt-4">
+        <Button disabled={files.length === 0} onClick={() => store.deliverPop(d.id)}>
+          <SendIcon /> {d.status === "delivered" ? "Send update to sponsor" : "Send to sponsor"}
+        </Button>
+        <span className="text-muted-foreground text-xs">
+          {d.status === "delivered" ? "Sent. The sponsor can see these files." : "The sponsor sees nothing until you send."}
+        </span>
+      </div>
+    </div>
+  );
+}
+
+// ---------- Main ----------
+
+function ItemView() {
+  const store = useStore();
+  const { state, me } = store;
+  const id = useSearchParams().get("id");
+  const d = state.deliverables.find((x) => x.id === id);
+  const [justSent, setJustSent] = React.useState<string | null>(null);
+
+  if (!me) return null;
+  if (!d) return <p className="text-muted-foreground">That item doesn&apos;t exist. <Link className="underline" href="/">Go back</Link></p>;
+
+  const isAdmin = me.role === "admin";
+  if (!isAdmin && !deliverablesFor(state, me).some((x) => x.id === d.id)) {
+    return <p className="text-muted-foreground">You don&apos;t have access to this item.</p>;
+  }
+
+  const info = TYPE_INFO[d.type];
+  const owner = ownerLabel(state, d);
+  const locked = isLocked(d);
+  const sponsorship = d.ownerType === "sponsorship" ? state.sponsorships.find((s) => s.id === d.ownerId) : null;
+  const backHref = !isAdmin ? "/portal/" : sponsorship ? `/admin/sponsor/?s=${encodeURIComponent(sponsorship.sponsor)}` : d.participantId ? `/admin/speaker/?id=${d.participantId}` : "/admin/";
+  const backLabel = !isAdmin ? "Back" : sponsorship ? sponsorship.sponsor : d.participantId ? personName(state, d.participantId) : "Agenda";
+  const session = d.ownerType === "session" ? state.sessions.find((s) => s.id === d.ownerId) : null;
+  const activity = state.activities.find((a) => a.id === (session?.activityId ?? sponsorship?.activityId));
+  const own = d.submissions.filter((s) => !s.isProof);
+
+  // Participants can submit until the item locks; admins can always remove a bad file.
+  const canSubmit = !isAdmin && !locked;
+  const canDelete = (s: Submission) => isAdmin || (s.by === me.id && !locked && !isDone(d) && !s.isProof);
+  const submit: Accept = (c, f) => {
+    store.submit(d.id, c, undefined, undefined, f);
+    setJustSent(c.kind === "form" ? "Saved. Thanks." : "Received. It's with DDN for review.");
+  };
+
+  const title =
+    info.input === "proof" ? (isAdmin ? "Proof" : "Proof to approve") : info.input === "pop_delivery" ? "Files from the show" : info.input === "kit" ? "Files" : isAdmin ? "Submission" : nextMove(d) === "participant" ? "What to send" : "Your submission";
+
+  return (
+    <div className="space-y-6">
+      <div>
+        <Link href={backHref} className="text-muted-foreground text-sm hover:underline">
+          ← {backLabel}
+        </Link>
+        <div className="mt-2 flex flex-wrap items-start justify-between gap-4">
+          <div>
+            <h1 className="text-2xl font-semibold tracking-tight">{d.label}</h1>
+            <p className="text-muted-foreground mt-1 text-sm">
+              {owner.who} · {owner.what} · {owner.activity}
+            </p>
+          </div>
+          <div className="flex flex-col items-end gap-1">
+            <StatusBadge d={d} />
+            <DueText d={d} />
+          </div>
+        </div>
+      </div>
+
+      <div className="grid gap-6 lg:grid-cols-[1fr_340px]">
+        <div className="space-y-6">
+          {d.comments.length > 0 && (
+            <Card className={d.status === "changes_requested" ? "border-amber-300" : ""}>
+              <CardHeader>
+                <CardTitle className="text-base">Comments</CardTitle>
+              </CardHeader>
+              <CardContent className="space-y-3">
+                {[...d.comments].reverse().map((c) => (
+                  <div key={c.id} className="text-sm">
+                    <p>{c.text}</p>
+                    <p className="text-muted-foreground mt-0.5 text-xs">
+                      {personName(state, c.by)} · {formatDateTime(c.at)}
+                    </p>
+                  </div>
+                ))}
+              </CardContent>
+            </Card>
+          )}
+
+          <Card>
+            <CardHeader>
+              <CardTitle className="text-base">{title}</CardTitle>
+              <CardDescription>
+                {info.rules}
+                {d.formats?.length ? ` Accepted here: ${d.formats.map((f) => f.toUpperCase()).join(" or ")}.` : ""}
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              {justSent && (
+                <Alert>
+                  <CheckCircle2Icon />
+                  <AlertTitle>{justSent}</AlertTitle>
+                </Alert>
+              )}
+
+              {!isAdmin && locked && info.input !== "proof" && (
+                <Alert>
+                  <LockIcon />
+                  <AlertTitle>Uploads are locked</AlertTitle>
+                  <AlertDescription>The due date has passed. Contact your DDN owner to reopen this item.</AlertDescription>
+                </Alert>
+              )}
+
+              {info.input === "kit" && <KitBlock d={d} canSubmit={canSubmit} canDelete={canDelete} />}
+              {info.input === "proof" && <ProofBlock d={d} isAdmin={isAdmin} />}
+              {info.input === "pop_delivery" && <PopBlock d={d} isAdmin={isAdmin} />}
+
+              {(info.input === "file" || info.input === "file_or_link") && (
+                <>
+                  <FileList subs={own} canDelete={canDelete} onDelete={(s) => store.deleteSubmission(d.id, s.id)} />
+                  {isAdmin && own.length === 0 && <p className="text-muted-foreground text-sm">Nothing submitted yet.</p>}
+                  {canSubmit && own.length > 0 && isDone(d) && <p className="text-muted-foreground text-sm">Already approved. A new version goes back for review.</p>}
+                  {canSubmit && <FileOrLink checkAs={d.type} formats={d.formats} deliverableId={d.id} hasFile={own.length > 0} allowLink={info.input === "file_or_link"} onAccepted={submit} />}
+                </>
+              )}
+
+              {info.input === "form" && (
+                <>
+                  {isAdmin && (own.length ? <FileList subs={own} canDelete={() => false} onDelete={() => {}} /> : <p className="text-muted-foreground text-sm">Nothing submitted yet.</p>)}
+                  {canSubmit && <FormInput d={d} viewer={me} onAccepted={submit} />}
+                </>
+              )}
+            </CardContent>
+          </Card>
+
+          {activity && !isAdmin && (
+            <Card>
+              <CardHeader>
+                <CardTitle className="text-base">{activity.name} guidelines</CardTitle>
+              </CardHeader>
+              <CardContent>
+                <ul className="text-muted-foreground list-disc space-y-1 pl-5 text-sm">
+                  {activity.guidelines.map((g) => (
+                    <li key={g}>{g}</li>
+                  ))}
+                </ul>
+              </CardContent>
+            </Card>
+          )}
+        </div>
+
+        <div className="space-y-6">
+          {isAdmin && d.type !== "pop_report" && <ReviewPanel key={d.id + d.status} d={d} />}
+          <HistoryCard d={d} />
+        </div>
+      </div>
     </div>
   );
 }

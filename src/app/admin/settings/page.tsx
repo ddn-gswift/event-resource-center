@@ -6,14 +6,15 @@ import { useRouter } from "next/navigation";
 import { PlusIcon } from "lucide-react";
 import { deliverablesFor, ownerLabel, personName, useStore } from "@/lib/store";
 import { PageHeader, RequireRole } from "@/components/app-shell";
-import { AddPerson, CopyLink, GROUP_LABEL, ROLE_LABEL } from "@/components/add-person";
+import { ADMIN_TYPE_LABEL, AddPerson, CopyLink, GROUP_LABEL, ROLE_LABEL } from "@/components/add-person";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { formatDateTime, isOverdue, nextMove, TYPE_INFO } from "@/lib/rules";
-import type { Role } from "@/lib/types";
+import { canEditPackage, formatDate, formatDateTime, isOverdue, isPopUnlocked, KIT_SLOTS, nextMove } from "@/lib/rules";
+import { DEADLINE_LABEL, PackageEditor } from "@/components/package-editor";
+import type { PackageTemplate, Role } from "@/lib/types";
 
 function Directory() {
   const store = useStore();
@@ -58,6 +59,7 @@ function Directory() {
                   <TableCell>
                     {ROLE_LABEL[p.role]}
                     {p.group && <span className="text-muted-foreground block text-xs">{GROUP_LABEL[p.group]}</span>}
+                    {p.role === "admin" && <span className="text-muted-foreground block text-xs">{ADMIN_TYPE_LABEL[p.adminType ?? "all"]}</span>}
                   </TableCell>
                   <TableCell className="text-muted-foreground">{p.email}</TableCell>
                   <TableCell>
@@ -159,29 +161,121 @@ function ActivityLog() {
 }
 
 function Packages() {
-  const { state } = useStore();
+  const { state, me } = useStore();
   const ev = state.events[0];
+  const [editing, setEditing] = React.useState<{ kind: PackageTemplate["kind"]; pk?: PackageTemplate } | null>(null);
+  const adminType = me?.adminType ?? "all";
+  const kinds: { kind: PackageTemplate["kind"]; title: string; who: string }[] = [
+    { kind: "sponsor", title: "Sponsor packages", who: "sponsor admins" },
+    { kind: "speaker", title: "Speaker packages", who: "speaker admins" },
+  ];
+  return (
+    <div className="space-y-8">
+      <p className="text-muted-foreground text-sm">
+        You&apos;re a{adminType === "all" ? "n admin for sponsors and speakers" : adminType === "sponsors" ? " sponsor admin" : " speaker admin"}, so you can edit{" "}
+        {adminType === "all" ? "both kinds of package" : adminType === "sponsors" ? "sponsor packages" : "speaker packages"}.
+      </p>
+      {kinds.map(({ kind, title, who }) => {
+        const editable = canEditPackage(me, kind);
+        return (
+          <section key={kind}>
+            <div className="mb-3 flex items-center justify-between gap-2">
+              <h2 className="font-semibold">
+                {title}
+                {!editable && <span className="text-muted-foreground ml-2 text-xs font-normal">Read only. Edited by {who}.</span>}
+              </h2>
+              {editable && (
+                <Button variant="outline" size="sm" onClick={() => setEditing({ kind })}>
+                  <PlusIcon /> New {kind} package
+                </Button>
+              )}
+            </div>
+            <div className="grid gap-4 md:grid-cols-2">
+              {state.packages
+                .filter((pk) => pk.kind === kind)
+                .map((pk) => {
+                  const users = kind === "sponsor" ? state.sponsorships.filter((s) => s.packageId === pk.id).length : state.sessions.filter((s) => s.activityId === pk.activityId).length;
+                  return (
+                    <Card key={pk.id} className="gap-3 px-6">
+                      <div className="flex items-start justify-between gap-2">
+                        <div>
+                          <p className="font-semibold">{pk.name}</p>
+                          <p className="text-muted-foreground text-sm">
+                            {state.activities.find((a) => a.id === pk.activityId)?.name} · used by {users} {kind === "sponsor" ? "sponsorship" : "session"}
+                            {users === 1 ? "" : "s"}
+                          </p>
+                        </div>
+                        {editable && (
+                          <Button variant="ghost" size="sm" onClick={() => setEditing({ kind, pk })}>
+                            Edit
+                          </Button>
+                        )}
+                      </div>
+                      <ul className="text-sm">
+                        {pk.deliverables.map((d) => (
+                          <li key={d.label} className="flex justify-between gap-2 border-t py-1.5">
+                            <span>
+                              {d.label}
+                              {d.slots && <span className="text-muted-foreground text-xs"> ({d.slots.map((sl) => KIT_SLOTS[sl].label.toLowerCase()).join(", ")})</span>}
+                            </span>
+                            <span className="text-muted-foreground text-right text-xs whitespace-nowrap">
+                              {d.deadline === "pop_delivery" ? `${ev.defaultDeadlines.pop_delivery} days after show` : `${ev.defaultDeadlines[d.deadline]} days before show`}
+                              {kind === "speaker" && <span className="block">{d.per === "session" ? "per session" : d.externalOnly ? "per speaker, not DDN" : "per speaker"}</span>}
+                            </span>
+                          </li>
+                        ))}
+                      </ul>
+                    </Card>
+                  );
+                })}
+            </div>
+          </section>
+        );
+      })}
+      {editing && <PackageEditor key={editing.pk?.id ?? editing.kind} open onOpenChange={(v) => !v && setEditing(null)} initial={editing.pk} kind={editing.kind} />}
+    </div>
+  );
+}
+
+function EventSettings() {
+  const { state, setWrapped } = useStore();
+  const ev = state.events[0];
+  const popOpen = isPopUnlocked(ev);
   return (
     <div className="grid gap-4 md:grid-cols-2">
-      {state.packages.map((pk) => (
-        <Card key={pk.id} className="gap-3 px-6">
-          <div>
-            <p className="font-semibold">{pk.name}</p>
-            <p className="text-muted-foreground text-sm">{state.activities.find((a) => a.id === pk.activityId)?.name}</p>
-          </div>
-          <ul className="text-sm">
-            {pk.deliverables.map((d) => (
-              <li key={d.label} className="flex justify-between gap-2 border-t py-1.5">
-                <span>{d.label}</span>
-                <span className="text-muted-foreground text-xs">
-                  {TYPE_INFO[d.type].label === d.label ? "" : TYPE_INFO[d.type].label + " · "}
-                  {ev.defaultDeadlines[d.deadline]} days before show
-                </span>
-              </li>
-            ))}
-          </ul>
-        </Card>
-      ))}
+      <Card className="gap-3 px-6">
+        <p className="font-semibold">{ev.name}</p>
+        <p className="text-muted-foreground text-sm">
+          {ev.venue} · {formatDate(ev.startDate)} to {formatDate(ev.endDate)}
+        </p>
+        {ev.note && <p className="text-muted-foreground text-xs">{ev.note}</p>}
+      </Card>
+      <Card className="gap-3 px-6">
+        <p className="font-semibold">Proof of performance</p>
+        <p className="text-muted-foreground text-sm">
+          {popOpen
+            ? "Open. Admins can post POP files on each sponsor's page and send them."
+            : `Locked until the show ends on ${formatDate(ev.endDate)}. Mark the event wrapped to open it sooner.`}
+        </p>
+        <div>
+          <Button variant={ev.wrapped ? "outline" : "default"} onClick={() => setWrapped(!ev.wrapped)}>
+            {ev.wrapped ? "Undo: mark event not wrapped" : "Mark event wrapped"}
+          </Button>
+        </div>
+      </Card>
+      <Card className="gap-3 px-6 md:col-span-2">
+        <p className="font-semibold">Default due dates</p>
+        <ul className="grid gap-x-8 text-sm sm:grid-cols-2">
+          {(Object.keys(DEADLINE_LABEL) as (keyof typeof DEADLINE_LABEL)[]).map((k) => (
+            <li key={k} className="flex justify-between border-t py-1.5">
+              <span>{DEADLINE_LABEL[k]}</span>
+              <span className="text-muted-foreground">
+                {k === "pop_delivery" ? `${ev.defaultDeadlines[k]} days after the show` : `${ev.defaultDeadlines[k]} days before the show`}
+              </span>
+            </li>
+          ))}
+        </ul>
+      </Card>
     </div>
   );
 }
@@ -189,13 +283,17 @@ function Packages() {
 function Settings() {
   return (
     <>
-      <PageHeader title="Admin" description="Everyone with access, the full activity log, and the package templates sponsorships are built from." />
-      <Tabs defaultValue="directory">
+      <PageHeader title="Admin" description="The event, everyone with access, the packages sponsors and speakers are built from, and the full activity log." />
+      <Tabs defaultValue="event">
         <TabsList>
+          <TabsTrigger value="event">Event</TabsTrigger>
           <TabsTrigger value="directory">Directory</TabsTrigger>
-          <TabsTrigger value="log">Activity log</TabsTrigger>
           <TabsTrigger value="packages">Packages</TabsTrigger>
+          <TabsTrigger value="log">Activity log</TabsTrigger>
         </TabsList>
+        <TabsContent value="event" className="pt-3">
+          <EventSettings />
+        </TabsContent>
         <TabsContent value="directory" className="pt-3">
           <Directory />
         </TabsContent>

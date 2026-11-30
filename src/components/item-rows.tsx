@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { DueText, StatusBadge } from "@/components/status";
+import { isDone, kitProgress } from "@/lib/rules";
 import type { Deliverable } from "@/lib/types";
 
 /** Compact list of deliverables: label, due, status. Each row opens the item. */
@@ -8,7 +9,8 @@ export function ItemRows({ items, sublabel }: { items: Deliverable[]; sublabel?:
   return (
     <ul className="h-fit self-start divide-y rounded-md border">
       {items.map((d) => {
-        const sub = sublabel?.(d);
+        const kit = d.slots?.length && !isDone(d) ? kitProgress(d) : null;
+        const sub = [sublabel?.(d), kit ? `${kit.filled} of ${kit.slots.length} in` : undefined].filter(Boolean).join(" · ");
         return (
           <li key={d.id}>
             <Link href={`/item/?id=${d.id}`} className="hover:bg-muted/50 flex flex-wrap items-center gap-x-4 gap-y-1 px-3 py-2">

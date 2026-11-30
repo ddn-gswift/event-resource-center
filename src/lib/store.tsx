@@ -2,8 +2,10 @@
 
 import * as React from "react";
 import { buildSeed, STATE_VERSION } from "./seed";
-import { SPONSOR_LEVEL_TYPES, TYPE_INFO, today } from "./rules";
-import type { AppState, Deliverable, Participant, Session, Sponsorship, Status, SubmissionContent } from "./types";
+import { canEditPackage, KIT_SLOTS, today } from "./rules";
+import { clearFiles, deleteFile, putFile } from "./files";
+import { itemsAddedByPackage, sessionItems, sponsorshipItems } from "./generate";
+import type { AppState, Deliverable, KitSlot, PackageTemplate, Participant, Session, Sponsorship, Status, SubmissionContent } from "./types";
 
 // Mock backend. Everything lives in this browser's localStorage. Each action
 // here maps to one future Supabase call (insert, update, storage upload,
@@ -38,8 +40,12 @@ interface Store {
   updateSession: (id: string, patch: Partial<Session>) => void;
   addSponsorship: (input: { sponsor: string; packageId: string; contactIds: string[]; extra?: string }) => void;
 
-  submit: (deliverableId: string, content: SubmissionContent, note?: string) => void;
-  postProof: (deliverableId: string, content: SubmissionContent, note?: string) => void;
+  submit: (deliverableId: string, content: SubmissionContent, note?: string, slot?: KitSlot, file?: File) => void;
+  deleteSubmission: (deliverableId: string, submissionId: string) => void;
+  savePackage: (pk: PackageTemplate) => void;
+  setWrapped: (wrapped: boolean) => void;
+  deliverPop: (deliverableId: string) => void;
+  postProof: (deliverableId: string, content: SubmissionContent, note?: string, file?: File) => void;
   setStatus: (deliverableId: string, status: Status, comment?: string) => void;
   addComment: (deliverableId: string, text: string) => void;
   reopen: (deliverableId: string) => void;
@@ -159,6 +165,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       persistSession(participantId);
     },
     resetDemo() {
+      clearFiles();
       setState(buildSeed());
     },
 
@@ -184,22 +191,8 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
 
     addSession(input) {
       update((s) => {
-        const ev = s.events[0];
-        const session: Session = { ...input, id: uid("s"), eventId: ev.id };
-        const deckDue = addDaysSafe(ev.startDate, -ev.defaultDeadlines.deck);
-        const profileDue = addDaysSafe(ev.startDate, -ev.defaultDeadlines.speaker_profile);
-        const lead = s.participants.find((p) => p.id === input.speakerIds[0]);
-        const reviewer = lead?.group === "partner" ? "p_admin_partner" : lead?.group === "ddn" ? "p_admin_ddn" : lead?.group === "customer" ? "p_admin_customer" : "p_admin_brand";
-        const items: Deliverable[] = [];
-        for (const spId of input.speakerIds) {
-          const sp = s.participants.find((p) => p.id === spId);
-          const existing = s.deliverables.some((d) => d.participantId === spId && d.type === "profile");
-          if (existing) continue; // speaker already has profile items from another session
-          const types = sp?.company === "DDN" ? (["profile", "headshot"] as const) : (["profile", "headshot", "logo_full", "logo_knockout"] as const);
-          for (const t of types)
-            items.push(newDeliverable(ev.id, "session", session.id, t, TYPE_INFO[t].label, profileDue, "p_admin_brand", spId));
-        }
-        items.push(newDeliverable(ev.id, "session", session.id, "deck", "Deck", deckDue, reviewer));
+        const session: Session = { ...input, id: uid("s"), eventId: s.events[0].id };
+        const items = sessionItems({ ...s, sessions: [...s.sessions, session] }, session, () => uid("d"));
         return logEntry({ ...s, sessions: [...s.sessions, session], deliverables: [...s.deliverables, ...items] }, `Added session "${session.title}"`);
       });
     },
@@ -217,52 +210,85 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     },
     addSponsorship({ sponsor, packageId, contactIds, extra }) {
       update((s) => {
-        const ev = s.events[0];
         const pk = s.packages.find((p) => p.id === packageId)!;
-        const sh: Sponsorship = {
-          id: uid("sh"),
-          eventId: ev.id,
-          activityId: pk.activityId,
-          packageId,
-          sponsor,
-          particulars: [...pk.particulars, ...(extra ? [extra] : [])],
-          contactIds,
-        };
-        // Logos and guidelines are asked once per sponsor. Skip any the sponsor already owes from another area.
-        const existing = new Set(
-          s.deliverables
-            .filter((d) => d.sponsorLevel && s.sponsorships.some((x) => x.id === d.ownerId && x.sponsor === sponsor))
-            .map((d) => d.type)
-        );
-        const items = pk.deliverables
-          .filter((it) => !(SPONSOR_LEVEL_TYPES.includes(it.type) && existing.has(it.type)))
-          .map((it) => ({
-            ...newDeliverable(ev.id, "sponsorship", sh.id, it.type, it.label, addDaysSafe(ev.startDate, -ev.defaultDeadlines[it.deadline]), "p_admin_brand", undefined, it.formats),
-            sponsorLevel: SPONSOR_LEVEL_TYPES.includes(it.type),
-          }));
+        // Particulars here are only what's specific to this sponsor. The package's own show above them.
+        const sh: Sponsorship = { id: uid("sh"), eventId: s.events[0].id, activityId: pk.activityId, packageId, sponsor, particulars: extra ? [extra] : [], contactIds };
+        const items = sponsorshipItems({ ...s, sponsorships: [...s.sponsorships, sh] }, sh, () => uid("d"));
         return logEntry({ ...s, sponsorships: [...s.sponsorships, sh], deliverables: [...s.deliverables, ...items] }, `Added sponsorship: ${sponsor}, ${pk.name}`);
       });
     },
-
-    submit(id, content, note) {
+    savePackage(pk) {
+      if (!canEditPackage(me, pk.kind)) return;
       update((s) => {
-        const d = s.deliverables.find((x) => x.id === id);
-        const replacing = (d?.submissions.filter((x) => !x.isProof).length ?? 0) > 0;
-        const next = patchDeliverable(s, id, (d) => ({
-          ...d,
-          status: "submitted",
-          submissions: [...d.submissions, { id: uid("sub"), at: now(), by: me!.id, content, note }],
-        }));
-        return logEntry(next, replacing ? "Replaced file" : "Submitted", id, content.kind === "file" ? content.name : content.kind === "link" ? content.url : undefined);
+        const exists = s.packages.some((p) => p.id === pk.id);
+        const packages = exists ? s.packages.map((p) => (p.id === pk.id ? pk : p)) : [...s.packages, pk];
+        const next = { ...s, packages };
+        // New items flow to everyone already on this package. Removed items stay where they are.
+        const added = itemsAddedByPackage(next, pk, () => uid("d"));
+        return logEntry(
+          { ...next, deliverables: [...s.deliverables, ...added] },
+          `${exists ? "Edited" : "Created"} package "${pk.name}"`,
+          undefined,
+          added.length ? `${added.length} new item${added.length === 1 ? "" : "s"} added to existing ${pk.kind === "sponsor" ? "sponsors" : "sessions"}` : undefined
+        );
       });
     },
-    postProof(id, content, note) {
+    setWrapped(wrapped) {
+      update((s) => logEntry({ ...s, events: s.events.map((e, i) => (i === 0 ? { ...e, wrapped } : e)) }, wrapped ? "Marked the event wrapped. POP delivery open." : "Reopened the event. POP delivery locked."));
+    },
+    deliverPop(id) {
+      update((s) => logEntry(patchDeliverable(s, id, (d) => ({ ...d, status: "delivered" })), "Sent proof of performance to the sponsor", id));
+    },
+
+    submit(id, content, note, slot, file) {
+      const subId = uid("sub");
+      if (file) putFile(subId, file);
+      update((s) => {
+        const d = s.deliverables.find((x) => x.id === id)!;
+        const replacing = d.submissions.some((x) => !x.isProof && x.slot === slot);
+        const submissions = [...d.submissions, { id: subId, at: now(), by: me!.id, content, note, slot }];
+        let status: Status = "submitted";
+        if (d.type === "pop_report") status = d.status; // staged by DDN, sent separately
+        else if (d.slots?.length) {
+          // A brand kit goes to review once every slot has a file.
+          const filled = d.slots.every((sl) => submissions.some((x) => x.slot === sl));
+          status = filled ? "submitted" : d.status === "changes_requested" ? "changes_requested" : d.status;
+        }
+        const next = patchDeliverable(s, id, (x) => ({ ...x, status, submissions }));
+        const what = slot ? KIT_SLOTS[slot].label : undefined;
+        const action = d.type === "pop_report" ? "Added POP file" : `${replacing ? "Replaced" : "Submitted"}${what ? ` ${what.toLowerCase()}` : ""}`;
+        return logEntry(next, action, id, content.kind === "file" ? content.name : content.kind === "link" ? content.url : undefined);
+      });
+    },
+    deleteSubmission(id, subId) {
+      deleteFile(subId);
+      update((s) => {
+        const d = s.deliverables.find((x) => x.id === id)!;
+        const gone = d.submissions.find((x) => x.id === subId);
+        const submissions = d.submissions.filter((x) => x.id !== subId);
+        let status = d.status;
+        if (gone?.isProof) {
+          if (!submissions.some((x) => x.isProof)) status = "not_started";
+        } else if (d.type !== "pop_report") {
+          const own = submissions.filter((x) => !x.isProof);
+          const complete = d.slots?.length ? d.slots.every((sl) => own.some((x) => x.slot === sl)) : own.length > 0;
+          // Nothing left to review: back to not started (or still changes requested).
+          if (!complete && (status === "submitted" || status === "in_review")) status = "not_started";
+          if (own.length === 0 && status !== "changes_requested") status = "not_started";
+        }
+        const name = gone?.content.kind === "file" ? gone.content.name : gone?.content.kind === "link" ? gone.content.url : undefined;
+        return logEntry(patchDeliverable(s, id, (x) => ({ ...x, submissions, status })), "Deleted file", id, name);
+      });
+    },
+    postProof(id, content, note, file) {
+      const subId = uid("sub");
+      if (file) putFile(subId, file);
       update((s) =>
         logEntry(
           patchDeliverable(s, id, (d) => ({
             ...d,
             status: "proof_ready",
-            submissions: [...d.submissions, { id: uid("sub"), at: now(), by: me!.id, content, note, isProof: true }],
+            submissions: [...d.submissions, { id: subId, at: now(), by: me!.id, content, note, isProof: true }],
           })),
           "Posted proof",
           id,
@@ -310,26 +336,6 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   return <StoreContext.Provider value={store}>{children}</StoreContext.Provider>;
 }
 
-function addDaysSafe(date: string, n: number) {
-  const [y, m, d] = date.split("-").map(Number);
-  const dt = new Date(y, m - 1, d + n);
-  return `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, "0")}-${String(dt.getDate()).padStart(2, "0")}`;
-}
-
-function newDeliverable(
-  eventId: string,
-  ownerType: Deliverable["ownerType"],
-  ownerId: string,
-  type: Deliverable["type"],
-  label: string,
-  dueDate: string,
-  reviewerId: string,
-  participantId?: string,
-  formats?: string[]
-): Deliverable {
-  return { id: uid("d"), eventId, ownerType, ownerId, participantId, type, label, dueDate, status: "not_started", reviewerId, formats, submissions: [], comments: [] };
-}
-
 export function useStore() {
   const s = React.useContext(StoreContext);
   if (!s) throw new Error("useStore outside StoreProvider");
@@ -358,6 +364,7 @@ export function ownerLabel(state: AppState, d: Deliverable): { who: string; what
     return { who: person ? `${person.name}, ${person.company}` : "Unassigned", what: s?.title ?? "", activity: act?.name ?? "" };
   }
   const sh = state.sponsorships.find((x) => x.id === d.ownerId);
+  if (d.sponsorLevel) return { who: sh?.sponsor ?? "", what: "Used for every area", activity: "Brand files" };
   const act = state.activities.find((a) => a.id === sh?.activityId);
   const pk = state.packages.find((p) => p.id === sh?.packageId);
   return { who: sh?.sponsor ?? "", what: pk?.name ?? "", activity: act?.name ?? "" };

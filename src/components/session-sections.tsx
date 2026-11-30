@@ -15,6 +15,7 @@ export function SessionSection({
 }: {
   session: Session;
   audience: "admin" | "speaker";
+  /** Only this speaker's own items (plus the shared deck). Admin speaker pages and the speaker's portal pass it. */
   viewerId?: string;
   action?: React.ReactNode;
 }) {
@@ -22,14 +23,14 @@ export function SessionSection({
   const act = state.activities.find((a) => a.id === session.activityId)!;
   const speakers = session.speakerIds.map((id) => state.participants.find((p) => p.id === id)!).filter(Boolean);
   const items = state.deliverables
-    .filter((d) => d.ownerId === session.id && (!d.participantId || audience === "admin" || d.participantId === viewerId))
+    .filter((d) => d.ownerId === session.id && (!d.participantId || (!viewerId && audience === "admin") || d.participantId === viewerId))
     // Deck first, then per-speaker items in speaker order.
     .sort((a, b) => {
       const rank = (d: typeof a) => (d.participantId ? 1 + session.speakerIds.indexOf(d.participantId) : 0);
       return rank(a) - rank(b) || a.dueDate.localeCompare(b.dueDate);
     });
   const overdue = items.filter((d) => isOverdue(d)).length;
-  const multi = speakers.length > 1 && audience === "admin";
+  const multi = speakers.length > 1 && audience === "admin" && !viewerId;
 
   return (
     <section id={session.id} className="grid gap-6 py-6 first:pt-0 last:pb-0 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">

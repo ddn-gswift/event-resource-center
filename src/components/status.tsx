@@ -11,10 +11,18 @@ const TONE: Record<Deliverable["status"], string> = {
   approved_with_changes: "bg-emerald-50 text-emerald-700 border-emerald-200",
   changes_requested: "bg-amber-50 text-amber-800 border-amber-200",
   proof_ready: "bg-violet-50 text-violet-700 border-violet-200",
+  delivered: "bg-emerald-50 text-emerald-700 border-emerald-200",
 };
 
 export function StatusBadge({ d }: { d: Deliverable }) {
-  const label = d.type === "proof" && d.status === "not_started" ? "Proof not posted" : STATUS_LABEL[d.status];
+  const label =
+    d.type === "proof" && d.status === "not_started"
+      ? "Proof not posted"
+      : d.type === "pop_report" && d.status === "not_started"
+        ? d.submissions.length
+          ? `${d.submissions.length} file${d.submissions.length === 1 ? "" : "s"} staged`
+          : "After the show"
+        : STATUS_LABEL[d.status];
   return (
     <span className="inline-flex flex-wrap items-center gap-1">
       <Badge variant="outline" className={cn(TONE[d.status])}>
