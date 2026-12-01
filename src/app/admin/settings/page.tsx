@@ -275,7 +275,7 @@ function Activities() {
                       {a.name} <span className="text-muted-foreground text-sm font-normal">{a.place}</span>
                     </p>
                     <p className="text-muted-foreground text-sm">
-                      {a.usedBy === "Other" ? "Agenda only" : `For ${a.usedBy.toLowerCase()}`} ·{" "}
+                      {a.usedBy === "Other" ? "Agenda only" : a.usedBy === "Sponsors" ? "Sponsorships" : "Sessions"} ·{" "}
                       {a.schedule.map((b) => `${formatDate(b.date, { weekday: "short" })} ${formatTime(b.start)} to ${formatTime(b.end)}`).join(", ") || "No times set"}
                     </p>
                   </div>
@@ -372,7 +372,7 @@ function EventSetup() {
 function Settings() {
   return (
     <>
-      <PageHeader title="Setup" description="The event, its activities and fixtures, the packages sold in them, and who has access." />
+      <PageHeader title="Setup" description="The event, its activities and fixtures, the sponsorship and session packages, and who has access." />
       <Tabs defaultValue="activities">
         <TabsList>
           <TabsTrigger value="event">Event</TabsTrigger>

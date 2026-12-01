@@ -47,11 +47,11 @@ export function ActivityEditor({ initial, onClose }: { initial?: Activity; onClo
               <Input id="a-name" required value={a.name} onChange={(e) => set("name", e.target.value)} placeholder="For example: Pints and Petabytes" />
             </div>
             <div className="space-y-1.5">
-              <Label htmlFor="a-used">For</Label>
+              <Label htmlFor="a-used">Holds</Label>
               <NativeSelect id="a-used" value={a.usedBy} onChange={(e) => set("usedBy", e.target.value as Activity["usedBy"])}>
-                <option value="Sponsors">Sponsors</option>
-                <option value="Speakers">Speakers</option>
-                <option value="Other">Agenda only (no sponsors or speakers)</option>
+                <option value="Sponsors">Sponsorships</option>
+                <option value="Speakers">Sessions</option>
+                <option value="Other">Agenda only</option>
               </NativeSelect>
             </div>
             <div className="space-y-1.5">

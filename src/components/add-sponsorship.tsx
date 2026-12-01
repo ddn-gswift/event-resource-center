@@ -17,8 +17,8 @@ export function AddSponsorship({ open, onOpenChange, sponsorName = "" }: { open:
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>Add a sponsor package</DialogTitle>
-          <DialogDescription>The package sets what they get, their tasks and the due dates.</DialogDescription>
+          <DialogTitle>Add a sponsorship</DialogTitle>
+          <DialogDescription>Pick the sponsor and the package. The package sets what they get, their tasks and the due dates.</DialogDescription>
         </DialogHeader>
         {open && <AddForm sponsorName={sponsorName} onDone={() => onOpenChange(false)} />}
       </DialogContent>

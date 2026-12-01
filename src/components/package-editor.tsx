@@ -175,7 +175,7 @@ function PackageForm({ initial, kind, activityId: startActivity, onDone }: { ini
 
       <fieldset className="space-y-2">
         <legend className="text-sm font-medium">Tasks and due dates</legend>
-        {kind === "sponsor" && <p className="text-muted-foreground text-xs">Brand files and POP come with every sponsor package. The rest follow the fixtures. POP tasks only go to sponsors tagged as needing it.</p>}
+        {kind === "sponsor" && <p className="text-muted-foreground text-xs">Brand files and POP come with every sponsorship. The rest follow the fixtures. POP tasks only go to sponsors tagged as needing it.</p>}
         <ul className="divide-y rounded-md border">
           {taskList.map((it) => (
             <li key={it.key} className="space-y-2 p-3">

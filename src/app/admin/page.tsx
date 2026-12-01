@@ -48,8 +48,8 @@ function Agenda() {
 
   const views: { key: View; label: string }[] = [
     { key: "all", label: "Everything" },
-    { key: "speakers", label: "Speakers" },
-    { key: "sponsors", label: "Sponsors" },
+    { key: "sponsors", label: "Sponsorships" },
+    { key: "speakers", label: "Sessions" },
   ];
 
   return (
@@ -60,7 +60,7 @@ function Agenda() {
         actions={
           <>
             <Button variant="outline" onClick={() => setAddingSponsor(true)}>
-              <PlusIcon /> Add sponsor package
+              <PlusIcon /> Add sponsorship
             </Button>
             <Button onClick={() => setAddingSession(true)}>
               <PlusIcon /> Add session
@@ -159,7 +159,7 @@ function ActivityCard({ a, day, onEditSession }: { a: Activity; day: string; onE
             const overdue = items.filter((d) => isOverdue(d)).length;
             return (
               <li key={sh.id} className={row} onClick={() => router.push(`/admin/sponsor/?s=${encodeURIComponent(sh.sponsor)}#${sh.id}`)}>
-                <span className="text-muted-foreground">Sponsor</span>
+                <span className="text-muted-foreground">Sponsorship</span>
                 <Link className="font-medium hover:underline" href={`/admin/sponsor/?s=${encodeURIComponent(sh.sponsor)}#${sh.id}`}>
                   {sh.sponsor}
                 </Link>
