@@ -8,19 +8,22 @@ import { speakerLiaison, deliverablesFor, ownerLabel, personName, useStore } fro
 import { PageHeader, RequireRole } from "@/components/app-shell";
 import { ADMIN_TYPE_LABEL, AddPerson, CopyLink, GROUP_LABEL, ROLE_LABEL } from "@/components/add-person";
 import { Button } from "@/components/ui/button";
+import { Textarea } from "@/components/ui/textarea";
+import { NativeSelect } from "@/components/ui/native-select";
 import { cn } from "@/lib/utils";
 import { Card } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { canEditPackage, daysBetween, formatDate, formatDateTime, formatTime, isOverdue, isSuperAdmin, nextMove } from "@/lib/rules";
+import { timeZoneOptions, tzAbbrev, canEditPackage, daysBetween, formatDate, formatDateTime, formatTime, isOverdue, isSuperAdmin, nextMove } from "@/lib/rules";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { PackageEditor } from "@/components/package-editor";
 import { ActivityEditor } from "@/components/activity-editor";
-import { Included } from "@/components/included";
-import { Samples } from "@/components/samples";
-import type { Participant, Activity, PackageTemplate, Role } from "@/lib/types";
+import { FixtureEditor } from "@/components/fixture-editor";
+import { sponsorshipFixtures } from "@/lib/generate";
+import { PackageOverview } from "@/components/included";
+import type { Fixture, Participant, Activity, PackageTemplate, Role } from "@/lib/types";
 
 function Directory() {
   const store = useStore();
@@ -185,10 +188,13 @@ function Packages() {
         const pks = state.packages.filter((p) => p.activityId === a.id);
         return (
           <section key={a.id} className="space-y-3">
-            <div className="flex items-center justify-between gap-2">
-              <h2 className="font-semibold">
-                {a.name} <span className="text-muted-foreground text-sm font-normal">{a.venue}</span>
-              </h2>
+            <div className="flex items-end justify-between gap-2 border-b pb-2">
+              <div>
+                <h2 className="text-xl font-semibold">{a.name}</h2>
+                <p className="text-muted-foreground text-sm">
+                  {a.venue} · {kind === "sponsor" ? "Sponsorships" : "Sessions"}
+                </p>
+              </div>
               {can && (kind === "sponsor" || pks.length === 0) && (
                 <Button variant="outline" size="sm" onClick={() => setEditing({ kind, activityId: a.id })}>
                   <PlusIcon /> New package
@@ -204,10 +210,10 @@ function Packages() {
                 <Card key={pk.id} className={cn("gap-3 px-6", can && "hover:bg-muted/30 cursor-pointer")} onClick={() => can && setEditing({ kind, pk })}>
                   <div className="flex items-start justify-between gap-2">
                     <div>
-                      <p className="font-semibold">{pk.name}</p>
-                      <p className="text-muted-foreground text-sm">
-                        {kind === "sponsor" ? `Sold to ${users}` : `${users} session${users === 1 ? "" : "s"}`}
-                        {kind === "sponsor" && sold.length > 0 && `: ${sold.map((s) => s.sponsor + (s.option ? ` (${s.option})` : "")).join(", ")}`}
+                      <h3 className="text-lg font-semibold">{pk.name}</h3>
+                      <p className="text-sm">
+                        <span className="font-semibold">{kind === "sponsor" ? `Sold to ${users}${sold.length ? ":" : ""}` : `${users} session${users === 1 ? "" : "s"}`}</span>
+                        {kind === "sponsor" && sold.length > 0 && ` ${sold.map((s) => s.sponsor + (s.option ? ` (${s.option})` : "")).join(", ")}`}
                       </p>
                     </div>
                     {can && (
@@ -216,11 +222,10 @@ function Packages() {
                       </Button>
                     )}
                   </div>
-                  <Included items={pk.particulars} />
-                  <Samples items={pk.samples} title="Sample images" />
+                  <PackageOverview particulars={pk.particulars} samples={pk.samples} />
                   {kind === "sponsor" && (
                     <p className="text-sm">
-                      <span className="text-muted-foreground">Fixtures: </span>
+                      <span className="font-semibold">Fixtures: </span>
                       {[fx(pk.fixtureIds), ...(pk.options ?? []).map((o) => `${pk.optionLabel ?? "Option"} ${o.name}: ${fx(o.fixtureIds)}`)].filter(Boolean).join("; ")}
                     </p>
                   )}
@@ -256,50 +261,37 @@ function Activities() {
   const [editing, setEditing] = React.useState<{ a?: Activity } | null>(null);
   const venues = [...new Set(state.activities.map((a) => a.venue))];
   return (
-    <div className="space-y-6">
-      <div className="flex items-center justify-between gap-2">
-        <p className="text-muted-foreground text-sm">Each activity happens at a venue, on its own days and times. Sponsor activities list the fixtures that can be sold.</p>
-        {can && (
+    <div className="space-y-8">
+      {can && (
+        <div className="flex justify-end">
           <Button variant="outline" size="sm" onClick={() => setEditing({})}>
             <PlusIcon /> Add activity
           </Button>
-        )}
-      </div>
+        </div>
+      )}
       {venues.map((v) => (
-        <section key={v} className="space-y-2">
-          <p className="text-muted-foreground text-xs font-semibold tracking-wide uppercase">{v}</p>
+        <section key={v} className="space-y-3">
+          <h2 className="border-b pb-2 text-xl font-semibold">{v}</h2>
           {state.activities
             .filter((a) => a.venue === v)
             .map((a) => (
-              <Card key={a.id} className={cn("gap-2 px-6", can && "hover:bg-muted/30 cursor-pointer")} onClick={() => can && setEditing({ a })}>
+              <Card key={a.id} className={cn("gap-1 px-6 py-4", can && "hover:bg-muted/30 cursor-pointer")} onClick={() => can && setEditing({ a })}>
                 <div className="flex items-start justify-between gap-2">
                   <div>
-                    <p className="font-semibold">
-                      {a.name} <span className="text-muted-foreground text-sm font-normal">{a.place}</span>
-                    </p>
-                    <p className="text-muted-foreground text-sm">
-                      {a.usedBy === "Other" ? "Agenda only" : a.usedBy === "Sponsors" ? "Sponsorships" : "Sessions"} ·{" "}
-                      {a.schedule.map((b) => `${formatDate(b.date, { weekday: "short" })} ${formatTime(b.start)} to ${formatTime(b.end)}`).join(", ") || "No times set"}
-                    </p>
+                    <h3 className="text-lg font-semibold">{a.name}</h3>
+                    <p className="text-muted-foreground text-sm">{a.place}</p>
                   </div>
-                  {can && (
-                    <Button variant="ghost" size="sm" onClick={() => setEditing({ a })}>
-                      Edit
-                    </Button>
-                  )}
+                  <span className="text-muted-foreground text-xs font-semibold tracking-wide uppercase">{a.usedBy === "Other" ? "Agenda only" : a.usedBy === "Sponsors" ? "Sponsorships" : "Sessions"}</span>
                 </div>
-                {a.fixtures.length > 0 && (
-                  <ul className="text-sm">
-                    {a.fixtures.map((f) => (
-                      <li key={f.id} className="grid gap-2 border-t py-1.5 sm:grid-cols-[minmax(0,1fr)_14rem_6rem]">
-                        <span>{f.name}</span>
-                        <span className="text-muted-foreground">
-                          {f.kind === "build" ? `We build${f.needsContent ? ", needs messaging and graphics" : ""}${f.proofParts?.length ? `. Proofs: ${f.proofParts.join(", ")}` : ""}` : `They supply ${f.supplies === "screen" ? "a screen setup" : f.supplies === "loop" ? "a video loop" : "artwork"}`}
-                        </span>
-                        <span className="text-muted-foreground">x {f.quantity}</span>
-                      </li>
-                    ))}
-                  </ul>
+                <p className="text-sm">
+                  <span className="font-semibold">Times: </span>
+                  {a.schedule.map((b) => `${formatDate(b.date, { weekday: "short" })} ${formatTime(b.start)} to ${formatTime(b.end)}`).join(", ") || "None set"}
+                </p>
+                {a.usedBy === "Sponsors" && (
+                  <p className="text-sm">
+                    <span className="font-semibold">Fixtures: </span>
+                    {a.fixtures.length ? a.fixtures.map((f) => f.name).join(", ") : "None yet"}
+                  </p>
                 )}
               </Card>
             ))}
@@ -310,19 +302,89 @@ function Activities() {
   );
 }
 
+/** Fixtures by sponsor activity: what can be sold there, and how many. */
+function Fixtures() {
+  const { state, me } = useStore();
+  const can = isSuperAdmin(me);
+  const [editing, setEditing] = React.useState<{ f?: Fixture; activityId?: string } | null>(null);
+  const acts = state.activities.filter((a) => a.usedBy === "Sponsors");
+  const describe = (f: Fixture) =>
+    f.kind === "build"
+      ? `We build${f.needsContent ? ", needs messaging and graphics" : ""}`
+      : `They supply ${f.supplies === "screen" ? "a screen setup" : f.supplies === "loop" ? "a video loop" : "print artwork"}`;
+  const sold = (a: Activity, f: Fixture) =>
+    state.sponsorships.filter((sh) => sh.activityId === a.id && sponsorshipFixtures(state.packages.find((p) => p.id === sh.packageId), sh.option).includes(f.id)).length;
+  return (
+    <div className="space-y-8">
+      {acts.map((a) => (
+        <section key={a.id} className="space-y-3">
+          <div className="flex items-end justify-between gap-2 border-b pb-2">
+            <div>
+              <h2 className="text-xl font-semibold">{a.name}</h2>
+              <p className="text-muted-foreground text-sm">{a.venue}</p>
+            </div>
+            {can && (
+              <Button variant="outline" size="sm" onClick={() => setEditing({ activityId: a.id })}>
+                <PlusIcon /> Add fixture
+              </Button>
+            )}
+          </div>
+          {a.fixtures.length === 0 && <p className="text-muted-foreground text-sm">No fixtures yet.</p>}
+          <div className="grid gap-3 md:grid-cols-2">
+            {a.fixtures.map((f) => {
+              const shares = [...(f.blocks ?? []), ...a.fixtures.filter((g) => g.blocks?.includes(f.id)).map((g) => g.id)].map((id) => a.fixtures.find((g) => g.id === id)?.name).filter(Boolean);
+              return (
+                <Card key={f.id} className={cn("gap-1 px-5 py-4", can && "hover:bg-muted/30 cursor-pointer")} onClick={() => can && setEditing({ f, activityId: a.id })}>
+                  <div className="flex items-start justify-between gap-2">
+                    <h3 className="font-semibold">{f.name}</h3>
+                    <span className="text-muted-foreground text-xs whitespace-nowrap">
+                      {sold(a, f)} of {f.quantity} sold
+                    </span>
+                  </div>
+                  <p className="text-muted-foreground text-sm">{describe(f)}</p>
+                  {f.proofParts?.length ? (
+                    <p className="text-sm">
+                      <span className="font-semibold">Proofs: </span>
+                      {f.proofParts.join(", ")}
+                    </p>
+                  ) : null}
+                  {shares.length ? (
+                    <p className="text-sm">
+                      <span className="font-semibold">Shares space with: </span>
+                      {shares.join(", ")}
+                    </p>
+                  ) : null}
+                  {f.templates?.length ? (
+                    <p className="text-sm">
+                      <span className="font-semibold">Template: </span>
+                      {f.templates[0].label}
+                    </p>
+                  ) : null}
+                </Card>
+              );
+            })}
+          </div>
+        </section>
+      ))}
+      {editing && <FixtureEditor key={editing.f?.id ?? "new"} initial={editing.f} activityId={editing.activityId} onClose={() => setEditing(null)} />}
+    </div>
+  );
+}
+
 /** The event itself. Super admins edit. */
 function EventSetup() {
   const { state, me, updateEvent, setWrapped } = useStore();
   const ev = state.events[0];
   const can = isSuperAdmin(me);
-  const [f, setF] = React.useState({ name: ev.name, venue: ev.venue, startDate: ev.startDate, endDate: ev.endDate, timezoneLabel: ev.timezoneLabel });
+  const [f, setF] = React.useState({ name: ev.name, venue: ev.venue, startDate: ev.startDate, endDate: ev.endDate, timeZone: ev.timeZone, imageDisclaimer: ev.imageDisclaimer ?? "" });
+  const zones = React.useMemo(() => timeZoneOptions(), []);
   const [saved, setSaved] = React.useState(false);
   return (
     <form
       className="space-y-4"
       onSubmit={(e) => {
         e.preventDefault();
-        updateEvent(f);
+        updateEvent({ ...f, imageDisclaimer: f.imageDisclaimer.trim() || undefined });
         setSaved(true);
         setTimeout(() => setSaved(false), 2000);
       }}
@@ -340,7 +402,7 @@ function EventSetup() {
               <Input id="ev-venue" required value={f.venue} onChange={(e) => setF({ ...f, venue: e.target.value })} />
             </div>
           </div>
-          <div className="grid gap-3 sm:grid-cols-3">
+          <div className="grid gap-3 sm:grid-cols-2">
             <div className="space-y-1.5">
               <Label htmlFor="ev-start">First day</Label>
               <Input id="ev-start" type="date" required value={f.startDate} onChange={(e) => setF({ ...f, startDate: e.target.value })} />
@@ -349,10 +411,21 @@ function EventSetup() {
               <Label htmlFor="ev-end">Last day</Label>
               <Input id="ev-end" type="date" required value={f.endDate} onChange={(e) => setF({ ...f, endDate: e.target.value })} />
             </div>
-            <div className="space-y-1.5">
-              <Label htmlFor="ev-tz">Time zone</Label>
-              <Input id="ev-tz" required value={f.timezoneLabel} onChange={(e) => setF({ ...f, timezoneLabel: e.target.value })} />
-            </div>
+          </div>
+          <div className="space-y-1.5">
+            <Label htmlFor="ev-tz">Time zone</Label>
+            <NativeSelect id="ev-tz" value={f.timeZone} onChange={(e) => setF({ ...f, timeZone: e.target.value })}>
+              {zones.map((z) => (
+                <option key={z.value} value={z.value}>
+                  {z.label}
+                </option>
+              ))}
+            </NativeSelect>
+            <p className="text-muted-foreground text-xs">All times in the app are local to this zone. Shown as {tzAbbrev(f.timeZone, f.startDate)} during the show.</p>
+          </div>
+          <div className="space-y-1.5">
+            <Label htmlFor="ev-disclaimer">Note under package images</Label>
+            <Textarea id="ev-disclaimer" rows={2} value={f.imageDisclaimer} onChange={(e) => setF({ ...f, imageDisclaimer: e.target.value })} />
           </div>
           <p className="text-muted-foreground text-xs">Changing the show dates doesn&apos;t move activities, sessions or due dates.</p>
           <div>
@@ -360,7 +433,7 @@ function EventSetup() {
           </div>
         </Card>
         <Card className="gap-2 px-6">
-          <p className="font-semibold">Wrap</p>
+          <h2 className="text-lg font-semibold">Wrap</h2>
           <p className="text-muted-foreground text-sm">Marking the event wrapped opens proof of performance for sponsors and speakers. Admins can upload POP at any time.</p>
           <label className="flex items-center gap-2 text-sm">
             <input type="checkbox" checked={!!ev.wrapped} onChange={(e) => setWrapped(e.target.checked)} />
@@ -375,11 +448,12 @@ function EventSetup() {
 function Settings() {
   return (
     <>
-      <PageHeader title="Setup" description="The event, its activities and fixtures, the sponsorship and session packages, and who has access." />
-      <Tabs defaultValue="activities">
+      <PageHeader title="Setup" />
+      <Tabs defaultValue="event">
         <TabsList>
           <TabsTrigger value="event">Event</TabsTrigger>
           <TabsTrigger value="activities">Activities</TabsTrigger>
+          <TabsTrigger value="fixtures">Fixtures</TabsTrigger>
           <TabsTrigger value="packages">Packages</TabsTrigger>
           <TabsTrigger value="directory">People</TabsTrigger>
           <TabsTrigger value="log">Activity log</TabsTrigger>
@@ -389,6 +463,9 @@ function Settings() {
         </TabsContent>
         <TabsContent value="activities" className="pt-3">
           <Activities />
+        </TabsContent>
+        <TabsContent value="fixtures" className="pt-3">
+          <Fixtures />
         </TabsContent>
         <TabsContent value="packages" className="pt-3">
           <Packages />

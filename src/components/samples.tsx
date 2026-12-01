@@ -1,98 +1,126 @@
 "use client";
 
 import * as React from "react";
-import { ImagePlusIcon, XIcon } from "lucide-react";
+import { ChevronLeftIcon, ChevronRightIcon, ImagePlusIcon, Trash2Icon } from "lucide-react";
 import { getFile, putFile, deleteFile } from "@/lib/files";
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { useStore } from "@/lib/store";
+import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { cn } from "@/lib/utils";
 import type { SampleImage } from "@/lib/types";
 
-/** Resolves a sample to a URL: a seeded file, or an upload kept in this browser. */
-function useSampleUrl(s: SampleImage) {
-  const [url, setUrl] = React.useState<string | null>(s.href ?? null);
+/** Resolves an image to a URL: a seeded file, or an upload kept in this browser. */
+function useImageUrl(s?: SampleImage) {
+  const [made, setMade] = React.useState<{ id: string; url: string } | null>(null);
+  const id = s?.id;
+  const href = s?.href;
   React.useEffect(() => {
-    if (s.href) return;
-    let made: string | null = null;
+    if (!id || href) return;
+    let url: string | null = null;
     let live = true;
-    getFile(s.id).then((b) => {
+    getFile(id).then((b) => {
       if (!b || !live) return;
-      made = URL.createObjectURL(b);
-      setUrl(made);
+      url = URL.createObjectURL(b);
+      setMade({ id, url });
     });
     return () => {
       live = false;
-      if (made) URL.revokeObjectURL(made);
+      if (url) URL.revokeObjectURL(url);
     };
-  }, [s.id, s.href]);
-  return url;
+  }, [id, href]);
+  if (!s) return null;
+  return s.href ?? (made?.id === s.id ? made.url : null);
 }
 
-function Thumb({ s, onOpen, onRemove }: { s: SampleImage; onOpen: (s: SampleImage, url: string) => void; onRemove?: () => void }) {
-  const url = useSampleUrl(s);
+/** Package images, one at a time with arrows, each with its caption, and the event's note underneath. */
+export function ImageCarousel({ items, className }: { items?: SampleImage[]; className?: string }) {
+  const { state } = useStore();
+  const note = state.events[0].imageDisclaimer;
+  const [i, setI] = React.useState(0);
+  const [zoom, setZoom] = React.useState(false);
+  const list = items ?? [];
+  const at = list.length ? Math.min(i, list.length - 1) : 0;
+  const current = list[at];
+  const url = useImageUrl(current);
+  if (!current) return null;
+  const go = (d: number) => setI((at + d + list.length) % list.length);
+
   return (
-    <figure className="relative w-40 shrink-0">
-      <button type="button" className="bg-muted block aspect-[8/5] w-full overflow-hidden rounded-md border" onClick={() => url && onOpen(s, url)} aria-label={`View ${s.label}`}>
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        {url && <img src={url} alt={s.label} className="size-full object-cover" />}
-      </button>
-      <figcaption className="text-muted-foreground mt-1 truncate text-xs">{s.label}</figcaption>
-      {onRemove && (
-        <button type="button" onClick={onRemove} aria-label={`Remove ${s.label}`} className="bg-background absolute top-1 right-1 rounded-full border p-0.5">
-          <XIcon className="size-3" />
+    // Clicks stay inside, so a carousel in a clickable card doesn't open the card.
+    <figure className={cn("flex flex-col gap-2", className)} onClick={(e) => e.stopPropagation()}>
+      <div className="bg-muted relative aspect-[8/5] overflow-hidden rounded-md border">
+        <button type="button" className="block size-full" onClick={() => url && setZoom(true)} aria-label={`Enlarge ${current.caption ?? "image"}`}>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          {url && <img src={url} alt={current.caption ?? ""} className="size-full object-cover" />}
         </button>
-      )}
+        {list.length > 1 && (
+          <>
+            <button type="button" onClick={() => go(-1)} aria-label="Previous image" className="bg-background/90 absolute top-1/2 left-2 -translate-y-1/2 rounded-full border p-1.5 shadow-sm">
+              <ChevronLeftIcon className="size-4" />
+            </button>
+            <button type="button" onClick={() => go(1)} aria-label="Next image" className="bg-background/90 absolute top-1/2 right-2 -translate-y-1/2 rounded-full border p-1.5 shadow-sm">
+              <ChevronRightIcon className="size-4" />
+            </button>
+            <div className="absolute bottom-2 left-1/2 flex -translate-x-1/2 gap-1.5">
+              {list.map((s, j) => (
+                <button key={s.id} type="button" onClick={() => setI(j)} aria-label={`Image ${j + 1}`} className={cn("size-2 rounded-full border border-white/80", j === at ? "bg-white" : "bg-white/30")} />
+              ))}
+            </div>
+          </>
+        )}
+      </div>
+      {current.caption && <figcaption className="text-sm">{current.caption}</figcaption>}
+      {note && <p className="text-muted-foreground text-xs italic">{note}</p>}
+      <Dialog open={zoom} onOpenChange={setZoom}>
+        <DialogContent variant="center" className="sm:max-w-5xl">
+          <DialogTitle className="sr-only">{current.caption ?? "Image"}</DialogTitle>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          {url && <img src={url} alt={current.caption ?? ""} className="w-full rounded-md" />}
+          {current.caption && <p className="text-sm">{current.caption}</p>}
+        </DialogContent>
+      </Dialog>
     </figure>
   );
 }
 
-/** Sample images for a package: mockups or photos of what the sponsor gets. */
-export function Samples({ items, title = "What it looks like" }: { items?: SampleImage[]; title?: string }) {
-  const [open, setOpen] = React.useState<{ s: SampleImage; url: string } | null>(null);
-  if (!items?.length) return null;
+function EditorRow({ s, onCaption, onRemove }: { s: SampleImage; onCaption: (c: string) => void; onRemove: () => void }) {
+  const url = useImageUrl(s);
   return (
-    // Samples can sit inside a clickable card. Keep their clicks, and the preview's, to themselves.
-    <div className="space-y-2" onClick={(e) => e.stopPropagation()}>
-      <p className="text-sm font-medium">{title}</p>
-      <div className="flex flex-wrap gap-3">
-        {items.map((s) => (
-          <Thumb key={s.id} s={s} onOpen={(s, url) => setOpen({ s, url })} />
-        ))}
+    <li className="flex items-center gap-3">
+      <div className="bg-muted aspect-[8/5] w-28 shrink-0 overflow-hidden rounded border">
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        {url && <img src={url} alt="" className="size-full object-cover" />}
       </div>
-      <Dialog open={!!open} onOpenChange={(v) => !v && setOpen(null)}>
-        <DialogContent className="sm:max-w-4xl">
-          <DialogHeader>
-            <DialogTitle>{open?.s.label}</DialogTitle>
-          </DialogHeader>
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          {open && <img src={open.url} alt={open.s.label} className="w-full rounded-md" />}
-        </DialogContent>
-      </Dialog>
-    </div>
+      <Input aria-label="Caption" placeholder="Caption (optional)" value={s.caption ?? ""} onChange={(e) => onCaption(e.target.value)} />
+      <Button type="button" variant="ghost" size="icon" aria-label="Remove image" onClick={onRemove}>
+        <Trash2Icon />
+      </Button>
+    </li>
   );
 }
 
-/** Editing samples in the package editor: add images, rename, remove. */
+/** Package editor: add images, caption each one, remove. */
 export function SamplesEditor({ value, onChange }: { value: SampleImage[]; onChange: (v: SampleImage[]) => void }) {
   const input = React.useRef<HTMLInputElement>(null);
-  const [open, setOpen] = React.useState<{ s: SampleImage; url: string } | null>(null);
   return (
     <fieldset className="space-y-2">
-      <legend className="text-sm font-medium">Sample images</legend>
-      <p className="text-muted-foreground text-xs">Mockups or photos from past shows. Sponsors see these with what&apos;s included. JPG, PNG or WebP.</p>
+      <legend className="text-sm font-semibold">Images</legend>
+      <p className="text-muted-foreground text-xs">Mockups or photos from past shows. The note set on the Event tab shows underneath.</p>
       {value.length > 0 && (
-        <div className="flex flex-wrap gap-3">
+        <ul className="space-y-2">
           {value.map((s) => (
-            <Thumb
+            <EditorRow
               key={s.id}
               s={s}
-              onOpen={(s, url) => setOpen({ s, url })}
+              onCaption={(caption) => onChange(value.map((x) => (x.id === s.id ? { ...x, caption: caption || undefined } : x)))}
               onRemove={() => {
                 if (!s.href) deleteFile(s.id);
                 onChange(value.filter((x) => x.id !== s.id));
               }}
             />
           ))}
-        </div>
+        </ul>
       )}
       <input
         ref={input}
@@ -106,7 +134,7 @@ export function SamplesEditor({ value, onChange }: { value: SampleImage[]; onCha
           for (const f of files) {
             const id = `smp_${Math.random().toString(36).slice(2, 9)}`;
             await putFile(id, f);
-            added.push({ id, label: f.name.replace(/\.[^.]+$/, "").replace(/[-_]+/g, " ") });
+            added.push({ id });
           }
           onChange([...value, ...added]);
           e.target.value = "";
@@ -115,15 +143,6 @@ export function SamplesEditor({ value, onChange }: { value: SampleImage[]; onCha
       <Button type="button" variant="outline" size="sm" onClick={() => input.current?.click()}>
         <ImagePlusIcon /> Add images
       </Button>
-      <Dialog open={!!open} onOpenChange={(v) => !v && setOpen(null)}>
-        <DialogContent className="sm:max-w-4xl">
-          <DialogHeader>
-            <DialogTitle>{open?.s.label}</DialogTitle>
-          </DialogHeader>
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          {open && <img src={open.url} alt={open.s.label} className="w-full rounded-md" />}
-        </DialogContent>
-      </Dialog>
     </fieldset>
   );
 }

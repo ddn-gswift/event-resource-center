@@ -38,9 +38,9 @@ export function defaultDue(ev: EventRecord, type: PackageItem["type"]) {
 function fixtureTasks(f: Fixture): Omit<PackageItem, "dueDate">[] {
   const base = { fixtureId: f.id, guidelines: f.guidelines, formats: f.formats };
   if (f.kind === "supply") {
-    if (f.supplies === "artwork") return [{ ...base, key: `${f.id}:artwork`, type: "artwork", label: `${f.name} artwork`, templates: f.templates }];
-    if (f.supplies === "screen") return [{ ...base, key: `${f.id}:screen`, type: "demo_content", label: `${f.name} setup`, formats: f.formats ?? ["pptx", "mp4", "mov"] }];
-    return [{ ...base, key: `${f.id}:loop`, type: "video_loop", label: `${f.name} loop` }];
+    if (f.supplies === "artwork") return [{ ...base, key: `${f.id}:artwork`, type: "artwork", label: `${f.name}: artwork`, templates: f.templates }];
+    if (f.supplies === "screen") return [{ ...base, key: `${f.id}:screen`, type: "demo_content", label: `${f.name}: screen setup`, formats: f.formats ?? ["pptx", "mp4", "mov"] }];
+    return [{ ...base, key: `${f.id}:loop`, type: "video_loop", label: `${f.name}: video loop` }];
   }
   const out: Omit<PackageItem, "dueDate">[] = [];
   if (f.needsContent) out.push({ key: `${f.id}:content`, fixtureId: f.id, type: "content_brief", label: `${f.name}: messaging and graphics` });
@@ -48,7 +48,7 @@ function fixtureTasks(f: Fixture): Omit<PackageItem, "dueDate">[] {
     key: `${f.id}:proof`,
     fixtureId: f.id,
     type: "proof",
-    label: f.proofParts?.length ? `${f.name} proofs` : `${f.name} proof`,
+    label: f.proofParts?.length ? `${f.name}: proofs` : `${f.name}: proof`,
     guidelines: f.guidelines,
     parts: f.proofParts?.length ? f.proofParts : undefined,
   });
@@ -92,9 +92,11 @@ export function inventoryConflicts(state: Pick<AppState, "activities" | "package
     const other = state.packages.find((p) => p.id === sh.packageId);
     for (const f of sponsorshipFixtures(other, sh.option)) used.set(f, (used.get(f) ?? 0) + 1);
   }
+  // Fixtures sharing a space (the full wrap and its halves) can't both be sold.
+  const shares = (f: Fixture) => [...(f.blocks ?? []), ...act.fixtures.filter((g) => g.blocks?.includes(f.id)).map((g) => g.id)];
   return sponsorshipFixtures(pk, option)
     .map((fid) => act.fixtures.find((f) => f.id === fid))
-    .filter((f): f is Fixture => !!f && (used.get(f.id) ?? 0) >= f.quantity);
+    .filter((f): f is Fixture => !!f && ((used.get(f.id) ?? 0) >= f.quantity || shares(f).some((g) => (used.get(g) ?? 0) > 0)));
 }
 
 function make(ctx: Ctx, id: string, owner: { type: Deliverable["ownerType"]; id: string }, it: PackageItem, reviewerId?: string, participantId?: string): Deliverable {

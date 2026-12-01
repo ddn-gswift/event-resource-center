@@ -51,7 +51,10 @@ export interface EventRecord {
   /** First and last show day, YYYY-MM-DD. */
   startDate: string;
   endDate: string;
-  timezoneLabel: string;
+  /** IANA time zone, e.g. America/Chicago. Dates are YYYY-MM-DD and times HH:mm, local to this zone, so they map straight to calendar invites. */
+  timeZone: string;
+  /** Shown under package images. */
+  imageDisclaimer?: string;
   /** Set by an admin when the show is over. Lets sponsors and speakers see their POP. */
   wrapped?: boolean;
   note?: string;
@@ -77,6 +80,8 @@ export interface Fixture {
   needsContent?: boolean;
   /** How many sponsors it can be sold to (12 Promenade tables, 1 LED Column). */
   quantity: number;
+  /** Other fixtures that use the same space. Selling one makes the others unavailable (the full demo zone wrap vs the left and right halves). */
+  blocks?: string[];
   /** For build fixtures with several pieces (mirrors, coasters, gobo): one proof each, approved on its own. */
   proofParts?: string[];
   formats?: string[];
@@ -162,7 +167,7 @@ export interface PackageOption {
 /** A mockup or photo of what the sponsor gets. Seeded ones have an href; uploaded ones live in IndexedDB under their id. */
 export interface SampleImage {
   id: string;
-  label: string;
+  caption?: string;
   href?: string;
 }
 

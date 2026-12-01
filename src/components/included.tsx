@@ -3,22 +3,36 @@
 import { CheckIcon, DownloadIcon, FileTextIcon, ImageIcon, PresentationIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
-import type { Activity } from "@/lib/types";
+import type { Activity, SampleImage } from "@/lib/types";
+import { ImageCarousel } from "@/components/samples";
 
 /** What the sponsor or speaker gets. Sits above the tasks so it reads first. */
-export function Included({ items, title = "What's included" }: { items: string[]; title?: string }) {
+export function Included({ items, title = "What's included", columns = 2 }: { items: string[]; title?: string; columns?: 1 | 2 }) {
   if (items.length === 0) return null;
   return (
-    <div className="bg-muted/50 rounded-lg border p-4">
-      <p className="mb-2 text-sm font-semibold">{title}</p>
-      <ul className="grid gap-x-6 gap-y-1.5 sm:grid-cols-2">
+    <div className="bg-sand/60 h-full rounded-lg border p-4">
+      <h3 className="mb-3 text-sm font-semibold tracking-wide uppercase">{title}</h3>
+      <ul className={columns === 2 ? "grid gap-x-6 gap-y-2 sm:grid-cols-2" : "grid gap-y-2"}>
         {items.map((it) => (
           <li key={it} className="flex gap-2 text-sm">
-            <CheckIcon className="mt-0.5 size-4 shrink-0 text-emerald-600" />
+            <CheckIcon className="text-brand mt-0.5 size-4 shrink-0" />
             <span>{it}</span>
           </li>
         ))}
       </ul>
+    </div>
+  );
+}
+
+/** What's included on the left, images with arrows on the right. Images take the full width on a phone. */
+export function PackageOverview({ particulars, samples }: { particulars: string[]; samples?: SampleImage[] }) {
+  if (!samples?.length) return <Included items={particulars} />;
+  return (
+    <div className="grid gap-4 md:grid-cols-2">
+      <Included items={particulars} columns={1} />
+      <div className="rounded-lg border p-3">
+        <ImageCarousel items={samples} />
+      </div>
     </div>
   );
 }

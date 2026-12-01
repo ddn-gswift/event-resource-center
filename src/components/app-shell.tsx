@@ -74,11 +74,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           Reset demo data
         </button>
       </div>
-      <header className="border-b">
+      <header className="bg-brand-deep text-white">
         <div className="mx-auto flex max-w-7xl flex-wrap items-center gap-x-6 gap-y-2 px-4 py-3">
           <Link href={me ? (isAdmin ? "/admin/" : "/portal/") : "/"} className="flex flex-col leading-tight">
             <span className="font-semibold">DDN Event Resource Center</span>
-            <span className="text-muted-foreground text-xs">
+            <span className="text-xs text-white/70">
               {ev.name} · {formatDate(ev.startDate, { month: "short", day: "numeric" })} to {formatDate(ev.endDate, { month: "short", day: "numeric", year: "numeric" })}
             </span>
           </Link>
@@ -91,7 +91,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   <Link
                     key={n.href}
                     href={n.href}
-                    className={cn("rounded-md px-3 py-1.5 text-sm", active ? "bg-secondary font-medium" : "text-muted-foreground hover:text-foreground")}
+                    className={cn("border-b-2 px-3 py-1.5 text-sm", active ? "border-action font-semibold text-white" : "border-transparent text-white/70 hover:text-white")}
                   >
                     {n.label}
                   </Link>
@@ -105,11 +105,12 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               <>
                 <span className="hidden text-right text-sm leading-tight sm:block">
                   {me.name}
-                  <span className="text-muted-foreground block text-xs">{me.role === "admin" ? "Admin" : me.company}</span>
+                  <span className="block text-xs text-white/70">{me.role === "admin" ? "Admin" : me.company}</span>
                 </span>
                 <Button
                   variant="outline"
                   size="sm"
+                  className="border-white/30 bg-transparent text-white hover:bg-white/10 hover:text-white"
                   onClick={() => {
                     signOut();
                     router.push("/");
@@ -157,7 +158,7 @@ export function PageHeader({ title, description, actions }: { title: string; des
   return (
     <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
       <div>
-        <h1 className="text-2xl font-semibold tracking-tight">{title}</h1>
+        <h1 className="text-3xl font-bold">{title}</h1>
         {description && <p className="text-muted-foreground mt-1 text-sm">{description}</p>}
       </div>
       {actions && <div className="flex flex-wrap gap-2">{actions}</div>}

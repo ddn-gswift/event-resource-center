@@ -3,8 +3,7 @@
 import { LockIcon } from "lucide-react";
 import { sponsorLiaison, itemsFor, useStore } from "@/lib/store";
 import { ItemRows } from "@/components/item-rows";
-import { Included } from "@/components/included";
-import { Samples } from "@/components/samples";
+import { PackageOverview } from "@/components/included";
 import { LiaisonContact, LiaisonPicker } from "@/components/liaison";
 import { FollowUpEmail } from "@/components/follow-up-email";
 import { Button } from "@/components/ui/button";
@@ -15,7 +14,7 @@ import { cn } from "@/lib/utils";
 import type { Sponsorship } from "@/lib/types";
 
 function TaskHeading({ audience }: { audience: "admin" | "sponsor" }) {
-  return <p className="text-muted-foreground mb-2 text-xs font-semibold tracking-wide uppercase">{audience === "sponsor" ? "Your tasks" : "Tasks"}</p>;
+  return <h3 className="mb-2 text-sm font-semibold tracking-wide uppercase">{audience === "sponsor" ? "Your tasks" : "Tasks"}</h3>;
 }
 
 /**
@@ -107,8 +106,7 @@ export function SponsorSections({
               </div>
             </CardHeader>
             <CardContent className="space-y-4">
-              <Included items={[...(pk?.particulars ?? []), ...sh.particulars]} />
-              <Samples items={pk?.samples} />
+              <PackageOverview particulars={[...(pk?.particulars ?? []), ...sh.particulars]} samples={pk?.samples} />
               <div>
                 <TaskHeading audience={audience} />
                 <ItemRows items={items} />

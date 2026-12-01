@@ -6,10 +6,9 @@ import { useStore } from "@/lib/store";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Textarea } from "@/components/ui/textarea";
 import { NativeSelect } from "@/components/ui/native-select";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import type { Activity, Fixture, ScheduleBlock } from "@/lib/types";
+import type { Activity, ScheduleBlock } from "@/lib/types";
 
 const uid = (p: string) => `${p}_${Math.random().toString(36).slice(2, 8)}`;
 
@@ -23,21 +22,20 @@ export function ActivityEditor({ initial, onClose }: { initial?: Activity; onClo
   const [error, setError] = React.useState("");
   const set = <K extends keyof Activity>(k: K, v: Activity[K]) => setA((x) => ({ ...x, [k]: v }));
   const setBlock = (i: number, patch: Partial<ScheduleBlock>) => set("schedule", a.schedule.map((b, j) => (j === i ? { ...b, ...patch } : b)));
-  const setFixture = (i: number, patch: Partial<Fixture>) => set("fixtures", a.fixtures.map((f, j) => (j === i ? { ...f, ...patch } : f)));
-  const venues = [...new Set(state.activities.map((x) => x.venue))];
+    const venues = [...new Set(state.activities.map((x) => x.venue))];
 
   return (
     <Dialog open onOpenChange={(v) => !v && onClose()}>
-      <DialogContent className="sm:max-w-3xl">
+      <DialogContent className="sm:max-w-2xl">
         <DialogHeader>
           <DialogTitle>{initial ? `Edit ${initial.name}` : "Add an activity"}</DialogTitle>
-          <DialogDescription>An activity happens at a venue. It has its own times, and fixtures that sponsors brand or play content on.</DialogDescription>
+          <DialogDescription>Where it happens and when. Fixtures are set up on the Fixtures tab.</DialogDescription>
         </DialogHeader>
         <form
           className="space-y-5"
           onSubmit={(e) => {
             e.preventDefault();
-            saveActivity({ ...a, name: a.name.trim(), venue: a.venue.trim(), place: a.place.trim(), fixtures: a.fixtures.filter((f) => f.name.trim()).map((f) => ({ ...f, guidelines: f.guidelines?.map((g) => g.trim()).filter(Boolean), proofParts: f.proofParts?.map((x) => x.trim()).filter(Boolean) })) });
+            saveActivity({ ...a, name: a.name.trim(), venue: a.venue.trim(), place: a.place.trim(),  });
             onClose();
           }}
         >
@@ -96,72 +94,6 @@ export function ActivityEditor({ initial, onClose }: { initial?: Activity; onClo
               <PlusIcon /> Add a day
             </Button>
           </fieldset>
-
-          {a.usedBy === "Sponsors" && (
-            <fieldset className="space-y-2">
-              <legend className="text-sm font-medium">Fixtures</legend>
-              <p className="text-muted-foreground text-xs">
-                What&apos;s physically here. &quot;They supply&quot; means the sponsor sends the file or brings the kit. &quot;We build&quot; means DDN makes it and the sponsor approves a proof.
-              </p>
-              {a.fixtures.map((f, i) => (
-                <div key={f.id} className="space-y-2 rounded-md border p-3">
-                  <div className="grid gap-2 sm:grid-cols-[1fr_10rem_12rem_6rem_auto]">
-                    <Input aria-label="Fixture name" placeholder="Name, like LED Column" value={f.name} onChange={(e) => setFixture(i, { name: e.target.value })} />
-                    <NativeSelect aria-label="Kind" value={f.kind} onChange={(e) => setFixture(i, { kind: e.target.value as Fixture["kind"], supplies: e.target.value === "supply" ? f.supplies ?? "loop" : undefined })}>
-                      <option value="supply">They supply</option>
-                      <option value="build">We build</option>
-                    </NativeSelect>
-                    {f.kind === "supply" ? (
-                      <NativeSelect aria-label="What they send" value={f.supplies ?? "loop"} onChange={(e) => setFixture(i, { supplies: e.target.value as Fixture["supplies"] })}>
-                        <option value="artwork">Artwork (print)</option>
-                        <option value="loop">Video loop</option>
-                        <option value="screen">Screen: loop, laptop or Mac mini</option>
-                      </NativeSelect>
-                    ) : (
-                      <label className="flex items-center gap-2 text-sm">
-                        <input type="checkbox" checked={!!f.needsContent} onChange={(e) => setFixture(i, { needsContent: e.target.checked })} />
-                        Needs messaging and graphics
-                      </label>
-                    )}
-                    <Input type="number" min={1} aria-label="How many" title="How many sponsors it can be sold to" value={f.quantity} onChange={(e) => setFixture(i, { quantity: Math.max(1, Number(e.target.value) || 1) })} />
-                    <Button type="button" variant="ghost" size="icon" aria-label="Remove fixture" onClick={() => set("fixtures", a.fixtures.filter((_, j) => j !== i))}>
-                      <Trash2Icon />
-                    </Button>
-                  </div>
-                  <Textarea
-                    rows={2}
-                    className="text-xs"
-                    aria-label="Guidelines"
-                    placeholder="Guidelines the sponsor sees on this task, one per line"
-                    value={(f.guidelines ?? []).join("\n")}
-                    onChange={(e) => setFixture(i, { guidelines: e.target.value.split("\n") })}
-                  />
-                  {f.kind === "build" && (
-                    <Input
-                      className="text-xs"
-                      aria-label="Pieces to proof"
-                      placeholder="Pieces to proof separately, comma separated (optional). For example: Mirrors, Coasters, Gobo"
-                      value={(f.proofParts ?? []).join(", ")}
-                      onChange={(e) => setFixture(i, { proofParts: e.target.value ? e.target.value.split(",").map((x) => x.trimStart()) : undefined })}
-                    />
-                  )}
-                  {f.kind === "supply" && f.supplies === "artwork" && (
-                    <Input
-                      className="text-xs"
-                      aria-label="Template"
-                      placeholder="Template link for the sponsor (optional)"
-                      value={f.templates?.[0]?.href ?? ""}
-                      onChange={(e) => setFixture(i, { templates: e.target.value ? [{ label: `${f.name} template`, href: e.target.value }] : undefined })}
-                    />
-                  )}
-                </div>
-              ))}
-              <Button type="button" variant="outline" size="sm" onClick={() => set("fixtures", [...a.fixtures, { id: uid("f"), name: "", kind: "build", needsContent: false, quantity: 1 }])}>
-                <PlusIcon /> Add fixture
-              </Button>
-              <p className="text-muted-foreground text-xs">The number is how many sponsors each fixture can be sold to. Packages can&apos;t oversell it.</p>
-            </fieldset>
-          )}
 
           {error && <p className="text-destructive text-sm">{error}</p>}
           <DialogFooter className="sm:justify-between">

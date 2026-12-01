@@ -8,6 +8,31 @@ export function toISODate(d: Date): string {
   const day = String(d.getDate()).padStart(2, "0");
   return `${y}-${m}-${day}`;
 }
+/** Short zone name for a date, like "CST" or "PDT". */
+export function tzAbbrev(timeZone: string, date?: string) {
+  try {
+    const d = date ? new Date(`${date}T12:00:00`) : new Date();
+    return new Intl.DateTimeFormat("en-US", { timeZone, timeZoneName: "short" }).formatToParts(d).find((p) => p.type === "timeZoneName")?.value ?? timeZone;
+  } catch {
+    return timeZone;
+  }
+}
+
+/** Every IANA zone the browser knows, labelled with its UTC offset and sorted west to east. */
+export function timeZoneOptions(): { value: string; label: string }[] {
+  const zones: string[] = (Intl as unknown as { supportedValuesOf?: (k: string) => string[] }).supportedValuesOf?.("timeZone") ?? ["America/Los_Angeles", "America/Denver", "America/Chicago", "America/New_York", "Europe/London", "Europe/Paris", "Asia/Singapore", "Asia/Tokyo"];
+  const now = new Date();
+  const offset = (tz: string) => {
+    const part = new Intl.DateTimeFormat("en-US", { timeZone: tz, timeZoneName: "longOffset" }).formatToParts(now).find((p) => p.type === "timeZoneName")?.value ?? "GMT";
+    const m = part.match(/GMT([+-])(\d{2}):?(\d{2})?/);
+    return { text: part.replace("GMT", "UTC").replace(/^UTC$/, "UTC+00:00"), minutes: m ? (m[1] === "-" ? -1 : 1) * (Number(m[2]) * 60 + Number(m[3] ?? 0)) : 0 };
+  };
+  return zones
+    .map((z) => ({ z, o: offset(z) }))
+    .sort((a, b) => a.o.minutes - b.o.minutes || a.z.localeCompare(b.z))
+    .map(({ z, o }) => ({ value: z, label: `(${o.text}) ${z.replace(/_/g, " ").replace(/\//g, " / ")}` }));
+}
+
 export function today(): string {
   return toISODate(new Date());
 }

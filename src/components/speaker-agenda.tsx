@@ -3,7 +3,7 @@
 import { useStore } from "@/lib/store";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { formatDate, formatTime } from "@/lib/rules";
+import { tzAbbrev, formatDate, formatTime } from "@/lib/rules";
 import { cn } from "@/lib/utils";
 import type { Participant } from "@/lib/types";
 
@@ -24,7 +24,7 @@ export function SpeakerAgenda({ viewer }: { viewer: Participant }) {
             <CardHeader>
               <CardTitle className="text-xl">{act.name} agenda</CardTitle>
               <CardDescription>
-                Who&apos;s on {days.length > 1 ? "the days you're" : "the day you're"} speaking. Times are {state.events[0].timezoneLabel}.
+                Times in {tzAbbrev(state.events[0].timeZone, state.events[0].startDate)}
               </CardDescription>
             </CardHeader>
             <CardContent className="space-y-5">

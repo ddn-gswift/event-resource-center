@@ -27,7 +27,7 @@ const SPEAKER_ITEMS: PackageItem[] = [
 export function PackageEditor({ initial, kind, activityId, onClose }: { initial?: PackageTemplate; kind: PackageTemplate["kind"]; activityId?: string; onClose: () => void }) {
   return (
     <Dialog open onOpenChange={(v) => !v && onClose()}>
-      <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-3xl">
+      <DialogContent className="sm:max-w-2xl">
         <DialogHeader>
           <DialogTitle>{initial ? `Edit ${initial.name}` : `New ${kind} package`}</DialogTitle>
           <DialogDescription>

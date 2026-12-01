@@ -51,7 +51,7 @@ interface Store {
   savePackage: (pk: PackageTemplate) => void;
   setWrapped: (wrapped: boolean) => void;
   /** Super admin only: event details, activity locations, agenda blocks. */
-  updateEvent: (patch: Partial<Pick<EventRecord, "name" | "venue" | "startDate" | "endDate" | "timezoneLabel">>) => void;
+  updateEvent: (patch: Partial<Pick<EventRecord, "name" | "venue" | "startDate" | "endDate" | "timeZone" | "imageDisclaimer">>) => void;
   saveActivity: (activity: Activity) => void;
   /** Returns why it can't be deleted, or null when it was. */
   deleteActivity: (id: string) => string | null;

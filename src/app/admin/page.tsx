@@ -8,10 +8,11 @@ import { useStore } from "@/lib/store";
 import { PageHeader, RequireRole } from "@/components/app-shell";
 import { SessionDialog, type Draft } from "@/components/session-dialog";
 import { AddSponsorship } from "@/components/add-sponsorship";
+import { PersonAvatar } from "@/components/person-avatar";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
-import { formatDate, formatTime, isDone, isOverdue } from "@/lib/rules";
+import { formatDate, formatTime, isDone, isOverdue, tzAbbrev } from "@/lib/rules";
 import { cn } from "@/lib/utils";
 import type { Activity, Session } from "@/lib/types";
 
@@ -56,7 +57,7 @@ function Agenda() {
     <>
       <PageHeader
         title="Agenda"
-        description={`The show by day, venue and activity. Times are ${ev.timezoneLabel}.`}
+        description={`Times in ${tzAbbrev(ev.timeZone, ev.startDate)}`}
         actions={
           <>
             <Button variant="outline" onClick={() => setAddingSponsor(true)}>
@@ -96,10 +97,10 @@ function Agenda() {
           });
           return (
             <section key={day} className="space-y-5">
-              <h2 className="text-xl font-semibold">{formatDate(day, { weekday: "long", month: "long", day: "numeric" })}</h2>
+              <h2 className="border-brand border-l-4 pl-3 text-2xl font-bold">{formatDate(day, { weekday: "long", month: "long", day: "numeric" })}</h2>
               {venues.map((venue) => (
                 <div key={venue} className="space-y-3">
-                  <p className="text-muted-foreground text-xs font-semibold tracking-wide uppercase">{venue}</p>
+                  <h3 className="text-brand text-sm font-bold tracking-wide uppercase">{venue}</h3>
                   {acts
                     .filter((a) => a.venue === venue)
                     .sort((a, b) => startOf(a).localeCompare(startOf(b)))
@@ -142,12 +143,12 @@ function ActivityCard({ a, day, onEditSession }: { a: Activity; day: string; onE
 
   return (
     <Card className="gap-0 py-0">
-      <div className="flex flex-wrap items-baseline justify-between gap-2 px-5 py-3">
+      <div className="bg-sand/50 flex flex-wrap items-baseline justify-between gap-2 rounded-t-xl px-5 py-3">
         <div>
-          <span className="font-semibold">{a.name}</span>
-          <span className="text-muted-foreground ml-2 text-sm">{a.place}</span>
+          <h4 className="text-base font-semibold">{a.name}</h4>
+          <p className="text-muted-foreground text-xs">{a.place}</p>
         </div>
-        <span className="text-muted-foreground text-sm">{hours}</span>
+        <span className="text-sm font-medium">{hours}</span>
       </div>
       {(sponsorships.length > 0 || sessions.length > 0) && (
         <ol className="divide-y border-t">
@@ -185,15 +186,17 @@ function ActivityCard({ a, day, onEditSession }: { a: Activity; day: string; onE
                 {formatTime(s.start)} to {formatTime(s.end)}
               </span>
               <span className="font-medium">{s.title}</span>
-              <span>
-                {s.speakerIds.map((id, i) => (
-                  <React.Fragment key={id}>
-                    {i > 0 && ", "}
-                    <Link className="hover:underline" href={`/admin/speaker/?id=${id}`} onClick={stop}>
-                      {state.participants.find((p) => p.id === id)?.name}
+              <span className="flex flex-wrap gap-x-3 gap-y-1">
+                {s.speakerIds.map((id) => {
+                  const p = state.participants.find((x) => x.id === id);
+                  if (!p) return null;
+                  return (
+                    <Link key={id} className="inline-flex items-center gap-2 hover:underline" href={`/admin/speaker/?id=${id}`} onClick={stop}>
+                      <PersonAvatar person={p} />
+                      {p.name}
                     </Link>
-                  </React.Fragment>
-                ))}
+                  );
+                })}
               </span>
               <span className="text-right">
                 <span className="text-muted-foreground text-xs">Edit</span>

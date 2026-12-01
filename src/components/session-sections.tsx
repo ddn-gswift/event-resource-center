@@ -6,7 +6,7 @@ import { ItemRows } from "@/components/item-rows";
 import { Included, SpeakerGuidelinesButton } from "@/components/included";
 import { Badge } from "@/components/ui/badge";
 import { LockIcon } from "lucide-react";
-import { formatDate, formatTime, isOverdue, isPopUnlocked } from "@/lib/rules";
+import { tzAbbrev, formatDate, formatTime, isOverdue, isPopUnlocked } from "@/lib/rules";
 import { cn } from "@/lib/utils";
 import type { Session } from "@/lib/types";
 
@@ -48,7 +48,7 @@ export function SessionSection({
           <div className="flex flex-wrap items-center gap-2">
             <Badge variant="secondary">{act.name}</Badge>
             <span className="text-muted-foreground text-sm">
-              {formatDate(session.date)} · {formatTime(session.start)} to {formatTime(session.end)} {ev.timezoneLabel} · {session.place}
+              {formatDate(session.date)} · {formatTime(session.start)} to {formatTime(session.end)} {tzAbbrev(ev.timeZone, session.date)} · {session.place}
             </span>
             {audience === "admin" && overdue > 0 && <Badge variant="destructive">{overdue} overdue</Badge>}
           </div>
@@ -75,7 +75,7 @@ export function SessionSection({
       </div>
       <Included items={pk?.particulars ?? []} />
       <div>
-        <p className="text-muted-foreground mb-2 text-xs font-semibold tracking-wide uppercase">{audience === "speaker" ? "Your tasks" : "Tasks"}</p>
+        <h3 className="mb-2 text-sm font-semibold tracking-wide uppercase">{audience === "speaker" ? "Your tasks" : "Tasks"}</h3>
         <ItemRows
           items={tasks}
           sublabel={(d) => (multi && d.participantId ? state.participants.find((p) => p.id === d.participantId)?.name : undefined)}

@@ -19,7 +19,7 @@ Admins:
 Venue, then activity, then fixtures, then packages, then tasks.
 
 - **Activity.** Something that happens at a venue, on its own days and times: Booth theater runs Tue to Thu, 10am to 6pm. Activities are for sponsors, for speakers, or agenda only (Customer Workshop and CAB). An activity can't be deleted while sessions or sponsors are in it.
-- **Fixture.** A physical thing in a sponsor activity, with a quantity. "They supply" means the sponsor sends artwork (with our template), a video loop, or a screen setup (loop, own laptop or Mac mini). "We build" means DDN makes it, with an optional "Messaging and graphics" task first, then a proof.
+- **Fixture.** A physical thing in a sponsor activity, with a quantity. Fixtures can share space: the demo zone's full back wall and its left and right halves can't be sold together, and each has its own template. "They supply" means the sponsor sends artwork (with our template), a video loop, or a screen setup (loop, own laptop or Mac mini). "We build" means DDN makes it, with an optional "Messaging and graphics" task first, then a proof.
 - **Package.** What's sold: what's included, which fixtures, and a due date for every task. Options cover versions of a package, like the demo zone half takeover on the left or the right. Packages can't oversell a fixture.
 - **Sample images** sit on each package: mockups or photos of what the sponsor gets. Sponsors see them with what's included. Uploads in this POC stay in the browser that added them.
 - **Tasks** come from the package. Every sponsorship adds brand files (once per sponsor) and, for sponsors tagged Requires POP, a POP request and proof of performance.
@@ -28,7 +28,7 @@ Venue, then activity, then fixtures, then packages, then tasks.
 
 - **Agenda.** Each day, by venue, then activity, with Everything, Sponsorships and Sessions views. Each activity shows its hours, the sponsors in it (with the option, like "Left") and its sessions. Add a session or a sponsorship from here. Names open the sponsor or speaker page.
 - **All items.** Every task, opening on what needs action: overdue tasks and tasks with DDN.
-- **Setup.** Super admin only for now. Event (with the wrap switch for POP), Activities (times and fixtures), Packages (by activity), People and the Activity log.
+- **Setup.** Super admin only for now. Event (dates, time zone, the note under package images, the wrap switch for POP), Activities (where and when), Fixtures (what can be sold at each activity, how many, and what shares space), Packages (fixtures assembled into what's sold), People and the Activity log. Editing opens in a panel on the right.
 - **People** (in Setup). Click anyone to edit them or remove them. Removing someone takes them off their sessions and sponsorships, unless they are the only speaker or the only contact.
 - **DDN liaison.** Each sponsor and each speaker has a DDN liaison, shown to them with email and phone. Speakers default to the admin who owns their group; sponsors default to the sponsors admin. Change it on the sponsor or speaker page.
 - **Follow-up email.** On each sponsor and speaker page, "Copy follow-up email" writes an email for one person: what's overdue, what's ready to review, what's due in the next 14 days, and their own sign-in link. Edit it, copy it, or open it in your mail app. The app sends nothing itself.
@@ -81,3 +81,7 @@ Pushing to `main` builds a static export and deploys it to GitHub Pages (`.githu
 ## Stack
 
 Next.js (static export), ShadCN components, Tailwind. Next step for a working v1 is Supabase for the database, magic link sign-in, file storage and scheduled reminders.
+
+## Times
+
+The event stores an IANA time zone (for example America/Chicago). Every date is YYYY-MM-DD and every time HH:mm, local to that zone, so sessions and activity times can be turned into calendar invites later without conversion.

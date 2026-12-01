@@ -110,7 +110,7 @@ export function FileList({
       </ul>
 
       <Dialog open={!!preview} onOpenChange={(v) => !v && setPreview(null)}>
-        <DialogContent className="sm:max-w-3xl">
+        <DialogContent variant="center" className="sm:max-w-3xl">
           <DialogHeader>
             <DialogTitle className="break-all pr-6">{preview?.sub.content.kind === "file" ? preview.sub.content.name : ""}</DialogTitle>
             <DialogDescription>
