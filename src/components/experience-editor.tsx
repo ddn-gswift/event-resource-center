@@ -112,11 +112,10 @@ export function ExperienceEditor({ initial, onClose }: { initial?: Experience; o
             <legend className="text-sm font-medium">Times</legend>
             <p className="text-muted-foreground text-xs">One row per day it runs. Sessions have to fit inside these.</p>
             {a.schedule.map((b, i) => (
-              <div key={i} className="grid gap-2 sm:grid-cols-[11rem_8rem_8rem_1fr_auto]">
+              <div key={i} className="grid gap-2 sm:grid-cols-[11rem_8rem_8rem_auto]">
                 <Input type="date" aria-label="Date" value={b.date} onChange={(e) => setBlock(i, { date: e.target.value })} />
                 <Input type="time" aria-label="Start" value={b.start} onChange={(e) => setBlock(i, { start: e.target.value })} />
                 <Input type="time" aria-label="End" value={b.end} onChange={(e) => setBlock(i, { end: e.target.value })} />
-                <Input aria-label="Label" placeholder="Label (optional)" value={b.label ?? ""} onChange={(e) => setBlock(i, { label: e.target.value || undefined })} />
                 <Button type="button" variant="ghost" size="icon" aria-label="Remove time" onClick={() => set("schedule", a.schedule.filter((_, j) => j !== i))}>
                   <Trash2Icon />
                 </Button>

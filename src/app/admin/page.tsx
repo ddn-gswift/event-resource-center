@@ -144,7 +144,7 @@ function ActivityCard({ a, day, onEditSession }: { a: Experience; day: string; o
   const router = useRouter();
   const hours = a.schedule
     .filter((b) => b.date === day)
-    .map((b) => `${formatTime(b.start)} to ${formatTime(b.end)}${b.label ? ` (${b.label})` : ""}`)
+    .map((b) => `${formatTime(b.start)} to ${formatTime(b.end)}`)
     .join(", ");
   // Packages sold by the day only show on their day.
   const sponsorships = state.sponsorships.filter((s) => s.experienceId === a.id && (!s.date || s.date === day)).sort((x, y) => Number(!!y.priority) - Number(!!x.priority));

@@ -64,7 +64,6 @@ export interface ScheduleBlock {
   date: string;
   start: string;
   end: string;
-  label?: string;
 }
 
 /** Something physical at an activity that a sponsor brands or plays content on. */
