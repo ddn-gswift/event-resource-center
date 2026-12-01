@@ -102,7 +102,8 @@ function SessionForm({ initial, onSave, sessionId }: { initial: Draft; onSave: (
           onSubmit={(e) => {
             e.preventDefault();
             if (draft.end <= draft.start || clash.length) return;
-            onSave(draft);
+            // The place comes from the location, so nobody has to type it.
+            onSave({ ...draft, place: state.activities.find((a) => a.id === draft.activityId)?.place ?? draft.place });
           }}
         >
           <div className="space-y-1.5">
@@ -134,10 +135,6 @@ function SessionForm({ initial, onSave, sessionId }: { initial: Draft; onSave: (
               <Label htmlFor="end">End</Label>
               <Input id="end" type="time" required value={draft.end} onChange={(e) => set("end", e.target.value)} />
             </div>
-          </div>
-          <div className="space-y-1.5">
-            <Label htmlFor="place">Place</Label>
-            <Input id="place" required value={draft.place} onChange={(e) => set("place", e.target.value)} />
           </div>
           <fieldset className="space-y-1.5">
             <legend className="text-sm font-medium">Speakers</legend>

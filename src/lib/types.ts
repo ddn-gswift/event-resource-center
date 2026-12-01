@@ -72,6 +72,8 @@ export interface Activity {
   eventId: string;
   name: string;
   where: "Booth" | "Off floor";
+  /** Groups locations on the agenda, like DDN Booth 4211 or Convergence. */
+  venue?: string;
   place: string;
   usedBy: string;
   /** Speaker guidelines, shown in a popup with the downloads below. Sponsor guidance lives on each task. */

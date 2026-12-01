@@ -2,54 +2,73 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { DownloadIcon, PlusIcon } from "lucide-react";
+import { PlusIcon } from "lucide-react";
 import { useStore } from "@/lib/store";
 import { PageHeader, RequireRole } from "@/components/app-shell";
-import { StatusBadge } from "@/components/status";
-import { SessionDialog, download, toCSV, type Draft } from "@/components/session-dialog";
+import { SessionDialog, type Draft } from "@/components/session-dialog";
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
-import { NativeSelect } from "@/components/ui/native-select";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { formatDate, formatTime, isOverdue, isSuperAdmin } from "@/lib/rules";
+import { formatDate, formatTime, isSuperAdmin } from "@/lib/rules";
 import type { ScheduleBlock, Session } from "@/lib/types";
-import { cn } from "@/lib/utils";
 
-type Entry =
-  | { kind: "session"; date: string; start: string; end: string; session: Session }
-  | { kind: "block"; date: string; start: string; end: string; label: string; activityIds: string[]; noSponsors?: boolean; place?: string };
+/** One line on the agenda: a time block (show hours), a sponsor's package running in it, or a speaker session. */
+type Row =
+  | { kind: "block"; start: string; end: string; label: string; where: string; activityIds: string[]; block: ScheduleBlock }
+  | { kind: "package"; start: string; end: string; label: string; sponsor: string; where: string }
+  | { kind: "session"; start: string; end: string; session: Session; where: string };
+
+const ORDER = { block: 0, package: 1, session: 2 } as const;
 
 function Agenda() {
   const store = useStore();
   const { state } = store;
   const ev = state.events[0];
-  const [activity, setActivity] = React.useState("all");
   const [editing, setEditing] = React.useState<Session | null>(null);
   const [adding, setAdding] = React.useState(false);
   const [block, setBlock] = React.useState<{ ids: string[]; b?: ScheduleBlock } | null>(null);
   const superAdmin = isSuperAdmin(store.me);
 
-  const show = (activityId: string) => activity === "all" || activity === activityId;
+  const venueOf = (activityId: string) => {
+    const a = state.activities.find((x) => x.id === activityId);
+    return a?.venue || a?.name || "Other";
+  };
 
-  // Sessions, plus activity time blocks. Blocks with the same time and label merge (the exhibit hall hosts several areas).
-  const entries: Entry[] = [];
-  for (const s of state.sessions) if (show(s.activityId)) entries.push({ kind: "session", date: s.date, start: s.start, end: s.end, session: s });
+  // day -> venue -> rows
+  const days = new Map<string, Map<string, Row[]>>();
+  const push = (date: string, venue: string, row: Row) => {
+    if (!days.has(date)) days.set(date, new Map());
+    const v = days.get(date)!;
+    v.set(venue, [...(v.get(venue) ?? []), row]);
+  };
+
+  for (const s of state.sessions) {
+    const a = state.activities.find((x) => x.id === s.activityId);
+    push(s.date, venueOf(s.activityId), { kind: "session", start: s.start, end: s.end, session: s, where: a?.name ?? "" });
+  }
   for (const a of state.activities) {
-    if (!show(a.id)) continue;
     for (const b of a.schedule ?? []) {
-      const same = entries.find((e) => e.kind === "block" && e.date === b.date && e.start === b.start && e.end === b.end && e.label === b.label && e.place === b.place);
+      const venue = venueOf(a.id);
+      const rows = days.get(b.date)?.get(venue) ?? [];
+      // A block shared by several locations (exhibit hall hours) shows once.
+      const same = rows.find((r) => r.kind === "block" && r.start === b.start && r.end === b.end && r.label === b.label);
       if (same && same.kind === "block") same.activityIds.push(a.id);
-      else entries.push({ kind: "block", ...b, activityIds: [a.id] });
+      else push(b.date, venue, { kind: "block", start: b.start, end: b.end, label: b.label, where: b.place ?? "", activityIds: [a.id], block: b });
+      if (b.noSponsors) continue;
+      // Each sponsor package at this location runs for the length of the block.
+      for (const sh of state.sponsorships.filter((x) => x.activityId === a.id)) {
+        const pk = state.packages.find((p) => p.id === sh.packageId);
+        push(b.date, venue, { kind: "package", start: b.start, end: b.end, label: pk?.name ?? a.name, sponsor: sh.sponsor, where: a.name });
+      }
     }
   }
-  entries.sort((a, b) => (a.date + a.start).localeCompare(b.date + b.start) || (a.kind === "block" ? -1 : 1));
-  const days = [...new Set(entries.map((e) => e.date))].sort();
+  const sortedDays = [...days.keys()].sort();
+  const firstStart = (rows: Row[]) => rows.reduce((m, r) => (r.start < m ? r.start : m), "99:99");
 
   const blank: Draft = React.useMemo(
-    () => ({ title: "", activityId: "a_theater", date: ev.startDate, start: "10:00", end: "10:20", place: "Booth 4211 theater", speakerIds: [] }),
+    () => ({ title: "", activityId: "a_theater", date: ev.startDate, start: "10:00", end: "10:20", place: "", speakerIds: [] }),
     [ev.startDate]
   );
   const editInitial = React.useMemo<Draft>(
@@ -64,12 +83,9 @@ function Agenda() {
     <>
       <PageHeader
         title="Agenda"
-        description={`Sessions, show hours and sponsored areas by day. Times are ${ev.timezoneLabel}. Session changes go in the activity log.`}
+        description={`Each day by venue, in time order. Times are ${ev.timezoneLabel}.`}
         actions={
           <>
-            <Button variant="outline" onClick={() => download(`${ev.name.replace(/\W+/g, "_")}_sessions.csv`, toCSV(state))}>
-              <DownloadIcon /> Export CSV
-            </Button>
             {superAdmin && (
               <Button variant="outline" onClick={() => setBlock({ ids: [] })}>
                 <PlusIcon /> Add time block
@@ -81,45 +97,35 @@ function Agenda() {
           </>
         }
       />
-      <div className="mb-6 w-56">
-        <NativeSelect value={activity} onChange={(e) => setActivity(e.target.value)} aria-label="Location">
-          <option value="all">All locations</option>
-          {state.activities.map((a) => (
-            <option key={a.id} value={a.id}>
-              {a.name}
-            </option>
-          ))}
-        </NativeSelect>
-      </div>
 
-      <div className="space-y-8">
-        {days.map((day) => (
-          <section key={day}>
-            <h2 className="mb-3 font-semibold">{formatDate(day, { weekday: "long", month: "long", day: "numeric" })}</h2>
-            <Card className="py-2">
-              <ol className="divide-y">
-                {entries
-                  .filter((e) => e.date === day)
-                  .map((e) => (
-                    <li key={e.kind === "session" ? e.session.id : `${e.label}${e.start}${e.activityIds.join()}`} className="grid gap-x-6 gap-y-2 px-6 py-4 sm:grid-cols-[8rem_1fr]">
-                      <div className="text-sm tabular-nums">
-                        <span className="font-medium">{formatTime(e.start)}</span>
-                        <span className="text-muted-foreground"> to {formatTime(e.end)}</span>
-                      </div>
-                      {e.kind === "session" ? <SessionEntry s={e.session} onEdit={() => setEditing(e.session)} /> : <BlockEntry
-                          label={e.label}
-                          activityIds={e.activityIds}
-                          noSponsors={e.noSponsors}
-                          place={e.place}
-                          onEdit={superAdmin ? () => setBlock({ ids: e.activityIds, b: { date: e.date, start: e.start, end: e.end, label: e.label, place: e.place, noSponsors: e.noSponsors } }) : undefined}
-                        />}
-                    </li>
-                  ))}
-              </ol>
-            </Card>
-          </section>
-        ))}
-        {days.length === 0 && <p className="text-muted-foreground text-sm">Nothing scheduled here.</p>}
+      <div className="space-y-10">
+        {sortedDays.map((day) => {
+          const venues = [...days.get(day)!.entries()].sort((a, b) => firstStart(a[1]).localeCompare(firstStart(b[1])));
+          return (
+            <section key={day} className="space-y-4">
+              <h2 className="text-xl font-semibold">{formatDate(day, { weekday: "long", month: "long", day: "numeric" })}</h2>
+              {venues.map(([venue, rows]) => (
+                <Card key={venue} className="gap-0 py-0">
+                  <div className="border-b px-5 py-3">
+                    <p className="font-semibold">{venue}</p>
+                  </div>
+                  <ol className="divide-y">
+                    {rows
+                      .sort((a, b) => a.start.localeCompare(b.start) || ORDER[a.kind] - ORDER[b.kind])
+                      .map((r, i) => (
+                        <AgendaRow
+                          key={i}
+                          r={r}
+                          onEditSession={setEditing}
+                          onEditBlock={superAdmin && r.kind === "block" ? () => setBlock({ ids: r.activityIds, b: r.block }) : undefined}
+                        />
+                      ))}
+                  </ol>
+                </Card>
+              ))}
+            </section>
+          );
+        })}
       </div>
 
       <SessionDialog
@@ -136,85 +142,74 @@ function Agenda() {
   );
 }
 
-function SessionEntry({ s, onEdit }: { s: Session; onEdit: () => void }) {
+/** Time · what · who · where. Same columns for every kind of row. */
+function AgendaRow({ r, onEditSession, onEditBlock }: { r: Row; onEditSession: (s: Session) => void; onEditBlock?: () => void }) {
   const { state } = useStore();
-  const act = state.activities.find((a) => a.id === s.activityId);
-  const deck = state.deliverables.find((d) => d.ownerId === s.id && d.type === "deck");
-  const overdue = state.deliverables.filter((d) => d.ownerId === s.id && isOverdue(d)).length;
-  return (
-    <div className="flex flex-wrap items-start justify-between gap-3">
-      <div className="min-w-0 space-y-1">
-        <div className="flex flex-wrap items-center gap-2">
-          <Badge variant="secondary">{act?.name}</Badge>
-          <span className="font-medium">{s.title}</span>
-        </div>
-        <p className="text-muted-foreground text-sm">{s.place}</p>
-        <p className="text-sm">
-          {s.speakerIds.map((id, i) => {
-            const p = state.participants.find((x) => x.id === id);
-            return (
-              <React.Fragment key={id}>
-                {i > 0 && ", "}
-                <Link className="hover:underline" href={`/admin/speaker/?id=${id}`}>
-                  {p?.name}
-                </Link>
-                <span className="text-muted-foreground"> ({p?.company})</span>
-              </React.Fragment>
-            );
-          })}
-        </p>
-      </div>
-      <div className="flex items-center gap-2">
-        {overdue > 0 && <Badge variant="destructive">{overdue} overdue</Badge>}
-        {deck && (
-          <Link href={`/item/?id=${deck.id}`} className="flex items-center gap-1.5 text-xs">
-            <span className="text-muted-foreground">Presentation</span>
-            <StatusBadge d={deck} />
-          </Link>
-        )}
-        <Button variant="ghost" size="sm" onClick={onEdit}>
-          Edit
-        </Button>
-      </div>
-    </div>
+  const time = (
+    <span className="tabular-nums">
+      {formatTime(r.start)} to {formatTime(r.end)}
+    </span>
   );
-}
+  const grid = "grid items-center gap-x-4 gap-y-0.5 px-5 py-2.5 text-sm sm:grid-cols-[9rem_minmax(0,1.6fr)_minmax(0,1fr)_9rem_3.5rem]";
 
-function BlockEntry({ label, activityIds, noSponsors, place, onEdit }: { label: string; activityIds: string[]; noSponsors?: boolean; place?: string; onEdit?: () => void }) {
-  const { state } = useStore();
-  const acts = activityIds.map((id) => state.activities.find((a) => a.id === id)!);
-  const places = place ? [place] : [...new Set(acts.map((a) => a.place.split(",")[0]))];
+  if (r.kind === "block") {
+    return (
+      <li className={`${grid} bg-muted/40`}>
+        <span className="text-muted-foreground">{time}</span>
+        <span className="font-medium">{r.label}</span>
+        <span className="text-muted-foreground">{r.where}</span>
+        <span />
+        <span className="text-right">
+          {onEditBlock && (
+            <Button variant="ghost" size="sm" className="h-7 px-2" onClick={onEditBlock}>
+              Edit
+            </Button>
+          )}
+        </span>
+      </li>
+    );
+  }
+  if (r.kind === "package") {
+    // Sits under its time block: same time, so no time shown, sponsor first.
+    return (
+      <li className={grid}>
+        <span />
+        <span className="border-l-2 pl-3">
+          <Link className="hover:underline" href={`/admin/sponsor/?s=${encodeURIComponent(r.sponsor)}`}>
+            {r.sponsor}
+          </Link>
+        </span>
+        <span className="text-muted-foreground">{r.label}</span>
+        <span className="text-muted-foreground">{r.where !== r.label && !r.label.startsWith(r.where) ? r.where : ""}</span>
+        <span />
+      </li>
+    );
+  }
+  const s = r.session;
   return (
-    <div className="relative space-y-1.5 pr-14">
-      {onEdit && (
-        <Button variant="ghost" size="sm" className="absolute top-0 right-0" onClick={onEdit}>
-          Edit
-        </Button>
-      )}
-      <p className="font-medium">{label}</p>
-      <p className="text-muted-foreground text-sm">{places.join(" · ")}</p>
-      <div className="flex flex-wrap gap-x-4 gap-y-1 text-sm">
-        {noSponsors && <span className="text-muted-foreground">{acts.map((a) => a.name).join(", ")}</span>}
-        {!noSponsors && acts.map((a) => {
-          const sponsors = [...new Set(state.sponsorships.filter((s) => s.activityId === a.id).map((s) => s.sponsor))];
+    <li className={grid}>
+      <span>{time}</span>
+      <span className="font-medium">{s.title}</span>
+      <span>
+        {s.speakerIds.map((id, i) => {
+          const p = state.participants.find((x) => x.id === id);
           return (
-            <span key={a.id} className={cn(sponsors.length === 0 && "text-muted-foreground")}>
-              <span className="text-muted-foreground">{a.name}: </span>
-              {sponsors.length === 0
-                ? "no sponsor yet"
-                : sponsors.map((sp, i) => (
-                    <React.Fragment key={sp}>
-                      {i > 0 && ", "}
-                      <Link className="hover:underline" href={`/admin/sponsor/?s=${encodeURIComponent(sp)}#${state.sponsorships.find((s) => s.sponsor === sp && s.activityId === a.id)?.id}`}>
-                        {sp}
-                      </Link>
-                    </React.Fragment>
-                  ))}
-            </span>
+            <React.Fragment key={id}>
+              {i > 0 && ", "}
+              <Link className="hover:underline" href={`/admin/speaker/?id=${id}`}>
+                {p?.name}
+              </Link>
+            </React.Fragment>
           );
         })}
-      </div>
-    </div>
+      </span>
+      <span className="text-muted-foreground">{r.where}</span>
+      <span className="text-right">
+        <Button variant="ghost" size="sm" className="h-7 px-2" onClick={() => onEditSession(s)}>
+          Edit
+        </Button>
+      </span>
+    </li>
   );
 }
 

@@ -17,7 +17,7 @@ import type {
   SubmissionContent,
 } from "./types";
 
-export const STATE_VERSION = 11;
+export const STATE_VERSION = 12;
 
 const basePath = process.env.NEXT_PUBLIC_BASE_PATH || "";
 
@@ -52,6 +52,7 @@ export function buildSeed(): AppState {
     {
       id: "a_theater",
       eventId: ev.id,
+      venue: "DDN Booth 4211",
       name: "Booth theater",
       where: "Booth",
       place: "Booth 4211, theater LED wall",
@@ -73,6 +74,7 @@ export function buildSeed(): AppState {
     {
       id: "a_lightning",
       eventId: ev.id,
+      venue: "Convergence",
       name: "Lightning Talks",
       where: "Off floor",
       place: "Convergence, Revel Motor Row main stage",
@@ -88,12 +90,13 @@ export function buildSeed(): AppState {
         res("Presentation template (PPTX)", "ddn-convergence-template.pptx", "pptx"),
       ],
     },
-    { id: "a_demo", eventId: ev.id, name: "Demo zone", where: "Booth", place: "Booth 4211, demo zone", usedBy: "Sponsors", schedule: showHours, guidelines: [] },
-    { id: "a_hosp", eventId: ev.id, name: "Hospitality", where: "Booth", place: "Booth 4211, Perks counter", usedBy: "Sponsors", schedule: showHours, guidelines: [] },
-    { id: "a_column", eventId: ev.id, name: "Column takeover", where: "Booth", place: "Booth 4211, column tower", usedBy: "Sponsors", schedule: showHours, guidelines: [] },
+    { id: "a_demo", eventId: ev.id, venue: "DDN Booth 4211", name: "Demo zone", where: "Booth", place: "Booth 4211, demo zone", usedBy: "Sponsors", schedule: showHours, guidelines: [] },
+    { id: "a_hosp", eventId: ev.id, venue: "DDN Booth 4211", name: "Hospitality", where: "Booth", place: "Booth 4211, Perks counter", usedBy: "Sponsors", schedule: showHours, guidelines: [] },
+    { id: "a_column", eventId: ev.id, venue: "DDN Booth 4211", name: "Column takeover", where: "Booth", place: "Booth 4211, column tower", usedBy: "Sponsors", schedule: showHours, guidelines: [] },
     {
       id: "a_conv",
       eventId: ev.id,
+      venue: "Convergence",
       name: "Convergence",
       where: "Off floor",
       place: "Revel Motor Row, 2400 S Michigan Ave",
@@ -107,6 +110,7 @@ export function buildSeed(): AppState {
     {
       id: "a_after",
       eventId: ev.id,
+      venue: "After Dark",
       name: "After Dark",
       where: "Off floor",
       place: "Celeste, 111 W Hubbard St",

@@ -18,7 +18,7 @@ Admins:
 
 In the order you'd use them:
 
-- **Agenda.** Sessions, show hours, Convergence and After Dark by day. Add or edit sessions, export the CSV. Super admins can edit time blocks.
+- **Agenda.** Each day, grouped by venue (DDN Booth 4211, Convergence, After Dark), in time order. Time blocks like exhibit hall hours list the sponsor packages running in them, and speaker sessions sit alongside. A session's place follows its location. Super admins can edit time blocks.
 - **Sponsors.** The wrap switch for proof of performance sits at the top. One card per sponsor. Each sponsor page: the sponsor and their brand files, a block per package (what's included, then tasks), then proof of performance by package, with the Requires POP switch.
 - **Speakers.** By location, sorted by time, with speaker type. Each speaker has a page with their sessions. Tick Requires POP on a session to add POP.
 - **To chase.** Opens on what needs action: overdue tasks and tasks with DDN.
@@ -43,7 +43,7 @@ Each task shows its own guidelines.
 
 ## Agenda
 
-Sessions in the same location can't overlap. The session dialog shows the clash and won't save until it's fixed. Super admins can edit time blocks like the Customer Workshop and CAB.
+Sessions in the same location can't overlap. The venue for each location is set in Event setup. The session dialog shows the clash and won't save until it's fixed. Super admins can edit time blocks like the Customer Workshop and CAB.
 
 ## Files
 

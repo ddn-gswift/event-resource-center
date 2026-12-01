@@ -47,12 +47,12 @@ interface Store {
   setWrapped: (wrapped: boolean) => void;
   /** Super admin only: event details, activity locations, agenda blocks. */
   updateEvent: (patch: Partial<Pick<EventRecord, "name" | "venue" | "startDate" | "endDate" | "timezoneLabel">>) => void;
-  updateActivity: (id: string, patch: Partial<Pick<Activity, "name" | "place">>) => void;
+  updateActivity: (id: string, patch: Partial<Pick<Activity, "name" | "place" | "venue">>) => void;
   saveBlock: (activityIds: string[], block: ScheduleBlock, previous?: ScheduleBlock) => void;
   deleteBlock: (activityIds: string[], block: ScheduleBlock) => void;
   /** Set a default due date by picking the date. Moves every item on that default that nobody changed by hand. */
   setDefaultDeadline: (key: DeadlineKey, date: string) => void;
-  addActivity: (input: Pick<Activity, "name" | "place" | "usedBy" | "where">) => void;
+  addActivity: (input: Pick<Activity, "name" | "place" | "usedBy" | "where" | "venue">) => void;
   deliverPop: (deliverableId: string) => void;
   postProof: (deliverableId: string, content: SubmissionContent, note?: string, file?: File) => void;
   setStatus: (deliverableId: string, status: Status, comment?: string) => void;

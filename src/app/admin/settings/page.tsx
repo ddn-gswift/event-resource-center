@@ -243,7 +243,7 @@ function Packages() {
   );
 }
 
-type LocationRow = { id?: string; name: string; place: string; usedBy: string; where: "Booth" | "Off floor" };
+type LocationRow = { id?: string; name: string; place: string; venue: string; usedBy: string; where: "Booth" | "Off floor" };
 
 /**
  * Event setup, in the order you'd set it up: the event, its locations, then default due dates.
@@ -257,7 +257,7 @@ function EventSetup() {
   const dateFor = (k: DeadlineKey) => (k === "pop_delivery" ? addDays(ev.endDate, ev.defaultDeadlines[k]) : addDays(ev.startDate, -ev.defaultDeadlines[k]));
 
   const [f, setF] = React.useState({ name: ev.name, venue: ev.venue, startDate: ev.startDate, endDate: ev.endDate, timezoneLabel: ev.timezoneLabel });
-  const [rows, setRows] = React.useState<LocationRow[]>(state.activities.map((a) => ({ id: a.id, name: a.name, place: a.place, usedBy: a.usedBy, where: a.where })));
+  const [rows, setRows] = React.useState<LocationRow[]>(state.activities.map((a) => ({ id: a.id, name: a.name, place: a.place, venue: a.venue ?? "", usedBy: a.usedBy, where: a.where })));
   const [dates, setDates] = React.useState(Object.fromEntries(keys.map((k) => [k, dateFor(k)])) as Record<DeadlineKey, string>);
   const [saved, setSaved] = React.useState(false);
 
@@ -270,8 +270,8 @@ function EventSetup() {
     updateEvent(f);
     for (const r of rows) {
       const a = state.activities.find((x) => x.id === r.id);
-      if (a && (a.place !== r.place || a.name !== r.name)) updateActivity(a.id, { name: r.name, place: r.place });
-      if (!r.id && r.name.trim() && r.place.trim()) addActivity({ name: r.name.trim(), place: r.place.trim(), usedBy: r.usedBy, where: r.where });
+      if (a && (a.place !== r.place || a.name !== r.name || (a.venue ?? "") !== r.venue)) updateActivity(a.id, { name: r.name, place: r.place, venue: r.venue.trim() || undefined });
+      if (!r.id && r.name.trim() && r.place.trim()) addActivity({ name: r.name.trim(), place: r.place.trim(), venue: r.venue.trim() || undefined, usedBy: r.usedBy, where: r.where });
     }
     for (const k of keys) if (dates[k] !== dateFor(k)) setDefaultDeadline(k, dates[k]);
     setRows((rs) => rs.filter((r) => r.id || (r.name.trim() && r.place.trim())));
@@ -320,15 +320,23 @@ function EventSetup() {
 
         <Card className="gap-3 px-6">
           <p className="font-semibold">2. Locations</p>
-          <div className="text-muted-foreground hidden gap-2 text-xs sm:grid sm:grid-cols-[12rem_1fr_9rem]">
+          <p className="text-muted-foreground text-sm">The venue groups locations on the Agenda, like everything in DDN Booth 4211 or at Convergence.</p>
+          <div className="text-muted-foreground hidden gap-2 text-xs sm:grid sm:grid-cols-[11rem_1fr_11rem_9rem]">
             <span>Name</span>
             <span>Where</span>
+            <span>Venue</span>
             <span>Used by</span>
           </div>
+          <datalist id="venues">
+            {[...new Set(rows.map((r) => r.venue).filter(Boolean))].map((v) => (
+              <option key={v} value={v} />
+            ))}
+          </datalist>
           {rows.map((r, i) => (
-            <div key={r.id ?? `new${i}`} className="grid gap-2 sm:grid-cols-[12rem_1fr_9rem]">
+            <div key={r.id ?? `new${i}`} className="grid gap-2 sm:grid-cols-[11rem_1fr_11rem_9rem]">
               <Input aria-label="Location name" value={r.name} placeholder="Name" onChange={(e) => setRows(rows.map((x, j) => (j === i ? { ...x, name: e.target.value } : x)))} />
               <Input aria-label="Where" value={r.place} placeholder="Where, like Booth 4211, back wall" onChange={(e) => setRows(rows.map((x, j) => (j === i ? { ...x, place: e.target.value } : x)))} />
+              <Input aria-label="Venue" list="venues" value={r.venue} placeholder="Venue" onChange={(e) => setRows(rows.map((x, j) => (j === i ? { ...x, venue: e.target.value } : x)))} />
               <NativeSelect aria-label="Used by" value={r.usedBy} disabled={!!r.id} onChange={(e) => setRows(rows.map((x, j) => (j === i ? { ...x, usedBy: e.target.value } : x)))}>
                 <option value="Speakers">Speakers</option>
                 <option value="Sponsors">Sponsors</option>
@@ -337,7 +345,7 @@ function EventSetup() {
             </div>
           ))}
           <div>
-            <Button type="button" variant="outline" size="sm" onClick={() => setRows([...rows, { name: "", place: "", usedBy: "Sponsors", where: "Booth" }])}>
+            <Button type="button" variant="outline" size="sm" onClick={() => setRows([...rows, { name: "", place: "", venue: "DDN Booth 4211", usedBy: "Sponsors", where: "Booth" }])}>
               <PlusIcon /> Add location
             </Button>
           </div>

@@ -14,7 +14,8 @@ export function AddSponsorship({ open, onOpenChange, sponsorName = "" }: { open:
   const store = useStore();
   const { state } = store;
   const [sponsor, setSponsor] = React.useState(sponsorName);
-  const [packageId, setPackageId] = React.useState(state.packages[0]?.id ?? "");
+  const sponsorPackages = state.packages.filter((p) => p.kind === "sponsor");
+  const [packageId, setPackageId] = React.useState(sponsorPackages[0]?.id ?? "");
   const [contactIds, setContactIds] = React.useState<string[]>([]);
   const [extra, setExtra] = React.useState("");
   const [pop, setPop] = React.useState(false);
@@ -47,7 +48,7 @@ export function AddSponsorship({ open, onOpenChange, sponsorName = "" }: { open:
           <div className="space-y-1.5">
             <Label htmlFor="pkg">Package</Label>
             <NativeSelect id="pkg" value={packageId} onChange={(e) => setPackageId(e.target.value)}>
-              {state.packages.map((p) => (
+              {sponsorPackages.map((p) => (
                 <option key={p.id} value={p.id}>
                   {p.name} ({state.activities.find((a) => a.id === p.activityId)?.name})
                 </option>
