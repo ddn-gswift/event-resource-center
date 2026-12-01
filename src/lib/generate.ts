@@ -4,7 +4,7 @@ import type { AppState, Deliverable, EventRecord, PackageItem, PackageTemplate, 
 // Turns packages into tasks. Used by the seed, by adding sessions and sponsors,
 // and by package edits.
 
-type Ctx = Pick<AppState, "events" | "packages" | "participants" | "deliverables" | "sponsorships" | "sessions" | "activities">;
+type Ctx = Pick<AppState, "events" | "packages" | "participants" | "deliverables" | "sponsorships" | "sessions" | "experiences">;
 type MakeId = () => string;
 
 export function reviewerFor(ctx: Pick<AppState, "participants">, group?: string) {
@@ -13,8 +13,8 @@ export function reviewerFor(ctx: Pick<AppState, "participants">, group?: string)
   return (owner || brand)?.id;
 }
 
-export function speakerPackageFor(ctx: Pick<AppState, "packages">, activityId: string) {
-  return ctx.packages.find((p) => p.kind === "speaker" && p.activityId === activityId);
+export function speakerPackageFor(ctx: Pick<AppState, "packages">, experienceId: string) {
+  return ctx.packages.find((p) => p.kind === "speaker" && p.experienceId === experienceId);
 }
 
 /** Starting due dates for new tasks, by type. Changed per package after that. */
@@ -63,9 +63,9 @@ function sameTime(a?: string, b?: string) {
 }
 
 /** The spaces a sponsorship holds. */
-export function heldSpaces(state: Pick<AppState, "activities" | "packages">, sh: Pick<Sponsorship, "packageId" | "spaceId">) {
+export function heldSpaces(state: Pick<AppState, "experiences" | "packages">, sh: Pick<Sponsorship, "packageId" | "spaceId">) {
   const pk = state.packages.find((p) => p.id === sh.packageId);
-  const act = state.activities.find((a) => a.id === pk?.activityId);
+  const act = state.experiences.find((a) => a.id === pk?.experienceId);
   if (!pk || !act) return [];
   if (pk.takes === "all") return act.spaces.map((x) => x.id);
   if (pk.takes === "pick" && sh.spaceId) return [sh.spaceId];
@@ -73,19 +73,19 @@ export function heldSpaces(state: Pick<AppState, "activities" | "packages">, sh:
 }
 
 /** How many of each space are taken at an activity, on a day (or for the whole event). */
-export function spaceUse(state: Pick<AppState, "activities" | "packages" | "sponsorships">, activityId: string, date?: string, ignoreSponsorshipId?: string) {
+export function spaceUse(state: Pick<AppState, "experiences" | "packages" | "sponsorships">, experienceId: string, date?: string, ignoreSponsorshipId?: string) {
   const used = new Map<string, number>();
   for (const sh of state.sponsorships) {
-    if (sh.activityId !== activityId || sh.id === ignoreSponsorshipId || !sameTime(sh.date, date)) continue;
+    if (sh.experienceId !== experienceId || sh.id === ignoreSponsorshipId || !sameTime(sh.date, date)) continue;
     for (const id of heldSpaces(state, sh)) used.set(id, (used.get(id) ?? 0) + 1);
   }
   return used;
 }
 
 /** Spaces this package could still go into on that day. Empty means sold out. For "none", always open. */
-export function openSpaces(state: Pick<AppState, "activities" | "packages" | "sponsorships">, packageId: string, date?: string) {
+export function openSpaces(state: Pick<AppState, "experiences" | "packages" | "sponsorships">, packageId: string, date?: string) {
   const pk = state.packages.find((p) => p.id === packageId);
-  const act = state.activities.find((a) => a.id === pk?.activityId);
+  const act = state.experiences.find((a) => a.id === pk?.experienceId);
   if (!pk || !act) return { open: false, spaces: [] as Space[] };
   if (!pk.takes || pk.takes === "none") return { open: true, spaces: [] as Space[] };
   const used = spaceUse(state, act.id, date);
@@ -120,7 +120,7 @@ function make(ctx: Ctx, id: string, owner: { type: Deliverable["ownerType"]; id:
 
 /** Tasks a session owes, from its activity's speaker package. Per-speaker tasks are owed once per speaker. */
 export function sessionItems(ctx: Ctx, session: Session, nextId: MakeId): Deliverable[] {
-  const pk = speakerPackageFor(ctx, session.activityId);
+  const pk = speakerPackageFor(ctx, session.experienceId);
   const items = (pk?.items ?? []).filter((it) => !it.pop || session.requiresPop);
   const brand = reviewerFor(ctx);
   const lead = ctx.participants.find((p) => p.id === session.speakerIds[0]);
@@ -171,7 +171,7 @@ export function itemsAddedByPackage(ctx: Ctx, pk: PackageTemplate, nextId: MakeI
   if (pk.kind === "sponsor") {
     for (const sh of ctx.sponsorships.filter((s) => s.packageId === pk.id)) run((c) => sponsorshipItems(c, sh, nextId));
   } else {
-    for (const s of ctx.sessions.filter((x) => x.activityId === pk.activityId)) run((c) => sessionItems(c, s, nextId));
+    for (const s of ctx.sessions.filter((x) => x.experienceId === pk.experienceId)) run((c) => sessionItems(c, s, nextId));
   }
   return out;
 }

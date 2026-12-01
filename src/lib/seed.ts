@@ -1,8 +1,8 @@
 import { addDays, reviewPieces, rollUpReviews, today } from "./rules";
 import { sessionItems, sponsorPackageItems, sponsorshipItems } from "./generate";
-import type { Activity, AppState, Deliverable, DeliverableType, EventRecord, KitSlot, LogEntry, PackageItem, PackageTemplate, Participant, Session, Sponsorship, SubmissionContent } from "./types";
+import type { Activity, Experience, AppState, Deliverable, DeliverableType, EventRecord, KitSlot, LogEntry, PackageItem, PackageTemplate, Participant, Session, Sponsorship, SubmissionContent } from "./types";
 
-export const STATE_VERSION = 20;
+export const STATE_VERSION = 21;
 
 const basePath = process.env.NEXT_PUBLIC_BASE_PATH || "";
 
@@ -25,22 +25,27 @@ export function buildSeed(): AppState {
     endDate: addDays(S, 3),
     timeZone: "America/Chicago",
     imageDisclaimer: "Images are for illustration only. Final design, sizing and placement may vary.",
-    note: "Activities and venues from SC26. People and sponsor names are placeholders. Dates move so the show is always about 3 weeks out.",
+    note: "Experiences and venues from SC26. People and sponsor names are placeholders. Dates move so the show is always about 3 weeks out.",
   };
 
   const res = (label: string, file: string, kind: "pdf" | "pptx" | "png") => ({ label, href: `${basePath}/resources/${file}`, kind });
   const tpl = (label: string, file: string) => ({ label, href: `${basePath}/resources/${file}` });
   const showDays = [1, 2, 3].map((i) => addDays(S, i));
   const hall = (start = "10:00", end = "18:00") => showDays.map((date) => ({ date, start, end }));
-  const A = (a: Omit<Activity, "eventId">): Activity => ({ ...a, eventId: ev.id });
-
+  const A = (a: Omit<Experience, "eventId">): Experience => ({ ...a, eventId: ev.id });
   const activities: Activity[] = [
+    { id: "act_booth", eventId: ev.id, name: "DDN Booth", venueName: "McCormick Place, Booth 4211", venueAddress: "2301 S King Dr, Chicago, IL 60616" },
+    { id: "act_convergence", eventId: ev.id, name: "Convergence", venueName: "Revel Motor Row", venueAddress: "2400 S Michigan Ave, Chicago, IL 60616" },
+    { id: "act_afterdark", eventId: ev.id, name: "After Dark", venueName: "Celeste", venueAddress: "111 W Hubbard St, Chicago, IL 60654" },
+  ];
+
+  const experiences: Experience[] = [
     // DDN Booth 4211
     A({
       id: "a_theater",
       name: "DDN Booth Theater",
-      venue: "DDN Booth 4211",
-      place: "Theater LED Wall",
+      activityId: "act_booth",
+      place: "Booth 4211, Theater LED Wall",
       usedBy: "Speakers",
       schedule: hall(),
       spaces: [],
@@ -61,8 +66,8 @@ export function buildSeed(): AppState {
     A({
       id: "a_demo",
       name: "DDN Demo Zone",
-      venue: "DDN Booth 4211",
-      place: "Demo Zone, two stations",
+      activityId: "act_booth",
+      place: "Booth 4211, Demo Zone",
       usedBy: "Sponsors",
       schedule: hall(),
       guidelines: [],
@@ -74,8 +79,8 @@ export function buildSeed(): AppState {
     A({
       id: "a_pints",
       name: "Pints and Petabytes",
-      venue: "DDN Booth 4211",
-      place: "Booth Bar and LED Column",
+      activityId: "act_booth",
+      place: "Booth 4211, Booth Bar",
       usedBy: "Sponsors",
       schedule: [addDays(S, 1), addDays(S, 2)].map((date) => ({ date, start: "16:00", end: "18:00" })),
       guidelines: [],
@@ -84,21 +89,21 @@ export function buildSeed(): AppState {
     A({
       id: "a_cafe",
       name: "Compute Cafe",
-      venue: "DDN Booth 4211",
-      place: "Booth Coffee Bar",
+      activityId: "act_booth",
+      place: "Booth 4211, Coffee Bar",
       usedBy: "Sponsors",
       schedule: hall(),
       guidelines: [],
       spaces: [{ id: "sp_cafe", name: "Compute Cafe", count: 1 }],
     }),
-    A({ id: "a_gala", name: "Opening Gala", venue: "DDN Booth 4211", place: "Exhibit Floor", usedBy: "Other", schedule: [{ date: S, start: "19:00", end: "21:00" }], spaces: [], guidelines: [] }),
+    A({ id: "a_gala", name: "Opening Gala", activityId: "act_booth", place: "Exhibit Hall", usedBy: "Other", schedule: [{ date: S, start: "19:00", end: "21:00" }], spaces: [], guidelines: [] }),
     // Convergence
-    A({ id: "a_cab", name: "Customer Workshop and CAB", venue: "Convergence", place: "Revel Motor Row, Floors 2 and 3", usedBy: "Other", schedule: [{ date: S, start: "09:00", end: "16:30" }], spaces: [], guidelines: [] }),
+    A({ id: "a_cab", name: "Customer Workshop and CAB", activityId: "act_convergence", place: "Floors 2 and 3", usedBy: "Other", schedule: [{ date: S, start: "09:00", end: "16:30" }], spaces: [], guidelines: [] }),
     A({
       id: "a_lightning",
       name: "Lightning Talks",
-      venue: "Convergence",
-      place: "Revel Motor Row, Main Stage",
+      activityId: "act_convergence",
+      place: "Main Stage",
       usedBy: "Speakers",
       schedule: [{ date: S, start: "13:00", end: "16:30" }],
       spaces: [],
@@ -108,8 +113,8 @@ export function buildSeed(): AppState {
     A({
       id: "a_promenade",
       name: "Partner Promenade",
-      venue: "Convergence",
-      place: "Revel Motor Row, Ground Floor",
+      activityId: "act_convergence",
+      place: "Ground Floor",
       usedBy: "Sponsors",
       schedule: [{ date: S, start: "13:00", end: "16:30" }],
       guidelines: [],
@@ -118,9 +123,9 @@ export function buildSeed(): AppState {
     // After Dark
     A({
       id: "a_after",
-      name: "After Dark",
-      venue: "After Dark",
-      place: "Celeste, 111 W Hubbard St",
+      name: "After Dark Party",
+      activityId: "act_afterdark",
+      place: "All floors and the rooftop",
       usedBy: "Sponsors",
       schedule: [{ date: addDays(S, 1), start: "19:00", end: "23:59" }],
       guidelines: [],
@@ -161,13 +166,13 @@ export function buildSeed(): AppState {
 
 
   const sessions: Session[] = [
-    { id: "s_conv1", eventId: ev.id, activityId: "a_lightning", title: "Infinia in production", date: S, start: "13:30", end: "13:40", place: "Revel Motor Row, Main Stage", speakerIds: ["sp_natarajan"] },
-    { id: "s_conv2", eventId: ev.id, activityId: "a_lightning", title: "Scaling inference data at Helix Data", date: S, start: "13:45", end: "13:55", place: "Revel Motor Row, Main Stage", speakerIds: ["sp_ruiz"] },
-    { id: "s_th1", eventId: ev.id, activityId: "a_theater", title: "Stratus Cloud and DDN: managed parallel file systems for AI", date: addDays(S, 1), start: "10:30", end: "10:50", place: "Theater LED Wall", speakerIds: ["sp_whitfield"], requiresPop: true },
-    { id: "s_th2", eventId: ev.id, activityId: "a_theater", title: "EXA7: what's new", date: addDays(S, 1), start: "13:00", end: "13:20", place: "Theater LED Wall", speakerIds: ["sp_holt"] },
-    { id: "s_th3", eventId: ev.id, activityId: "a_theater", title: "Feeding the GPUs: training at scale", date: addDays(S, 1), start: "14:30", end: "14:50", place: "Theater LED Wall", speakerIds: ["sp_osei"] },
-    { id: "s_th4", eventId: ev.id, activityId: "a_theater", title: "Research data pipelines at Northfield", date: addDays(S, 2), start: "11:00", end: "11:20", place: "Theater LED Wall", speakerIds: ["sp_becker"] },
-    { id: "s_th5", eventId: ev.id, activityId: "a_theater", title: "Lumen Labs on DDN", date: addDays(S, 2), start: "17:00", end: "17:20", place: "Theater LED Wall", speakerIds: ["sp_park"] },
+    { id: "s_conv1", eventId: ev.id, experienceId: "a_lightning", title: "Infinia in production", date: S, start: "13:30", end: "13:40", place: "Main Stage", speakerIds: ["sp_natarajan"] },
+    { id: "s_conv2", eventId: ev.id, experienceId: "a_lightning", title: "Scaling inference data at Helix Data", date: S, start: "13:45", end: "13:55", place: "Main Stage", speakerIds: ["sp_ruiz"] },
+    { id: "s_th1", eventId: ev.id, experienceId: "a_theater", title: "Stratus Cloud and DDN: managed parallel file systems for AI", date: addDays(S, 1), start: "10:30", end: "10:50", place: "Booth 4211, Theater LED Wall", speakerIds: ["sp_whitfield"], requiresPop: true },
+    { id: "s_th2", eventId: ev.id, experienceId: "a_theater", title: "EXA7: what's new", date: addDays(S, 1), start: "13:00", end: "13:20", place: "Booth 4211, Theater LED Wall", speakerIds: ["sp_holt"] },
+    { id: "s_th3", eventId: ev.id, experienceId: "a_theater", title: "Feeding the GPUs: training at scale", date: addDays(S, 1), start: "14:30", end: "14:50", place: "Booth 4211, Theater LED Wall", speakerIds: ["sp_osei"] },
+    { id: "s_th4", eventId: ev.id, experienceId: "a_theater", title: "Research data pipelines at Northfield", date: addDays(S, 2), start: "11:00", end: "11:20", place: "Booth 4211, Theater LED Wall", speakerIds: ["sp_becker"] },
+    { id: "s_th5", eventId: ev.id, experienceId: "a_theater", title: "Lumen Labs on DDN", date: addDays(S, 2), start: "17:00", end: "17:20", place: "Booth 4211, Theater LED Wall", speakerIds: ["sp_park"] },
   ];
 
   // Speaker packages: each task has its own date.
@@ -215,7 +220,7 @@ export function buildSeed(): AppState {
     {
       id: "pk_sp_theater",
       kind: "speaker",
-      activityId: "a_theater",
+      experienceId: "a_theater",
       name: "DDN Booth Theater Session",
       particulars: [
         "A 20 minute slot on the booth theater LED wall",
@@ -229,14 +234,14 @@ export function buildSeed(): AppState {
     {
       id: "pk_sp_lightning",
       kind: "speaker",
-      activityId: "a_lightning",
+      experienceId: "a_lightning",
       name: "Lightning Talk",
       particulars: ["A 10 minute lightning talk on the Convergence main stage", "A speaker card promoted on DDN's social channels before the show", "Your talk in the Convergence recap video"],
       items: speakerItems("10 minutes, no Q&A"),
     },
     SP({
       id: "pk_demo_full",
-      activityId: "a_demo",
+      experienceId: "a_demo",
       name: "Demo Zone Full Takeover",
       perDay: true,
       takes: "all",
@@ -250,7 +255,7 @@ export function buildSeed(): AppState {
     }),
     SP({
       id: "pk_demo_half",
-      activityId: "a_demo",
+      experienceId: "a_demo",
       name: "Demo Zone Half Takeover",
       perDay: true,
       takes: "pick",
@@ -264,7 +269,7 @@ export function buildSeed(): AppState {
     }),
     SP({
       id: "pk_column",
-      activityId: "a_pints",
+      experienceId: "a_pints",
       name: "LED Column",
       takes: "pick",
       spaceIds: ["sp_column"],
@@ -277,7 +282,7 @@ export function buildSeed(): AppState {
     }),
     SP({
       id: "pk_cafe",
-      activityId: "a_cafe",
+      experienceId: "a_cafe",
       name: "Compute Cafe Sponsor",
       perDay: true,
       takes: "pick",
@@ -288,7 +293,7 @@ export function buildSeed(): AppState {
     }),
     SP({
       id: "pk_promenade",
-      activityId: "a_promenade",
+      experienceId: "a_promenade",
       name: "Partner Table",
       takes: "pick",
       spaceIds: ["sp_tables"],
@@ -298,7 +303,7 @@ export function buildSeed(): AppState {
     }),
     SP({
       id: "pk_floor",
-      activityId: "a_after",
+      experienceId: "a_after",
       name: "Floor Sponsor",
       takes: "pick",
       spaceIds: ["sp_floor1", "sp_floor2", "sp_floor3"],
@@ -316,7 +321,7 @@ export function buildSeed(): AppState {
     }),
     SP({
       id: "pk_cocktail",
-      activityId: "a_after",
+      experienceId: "a_after",
       name: "Signature Cocktail",
       takes: "pick",
       spaceIds: ["sp_cocktail"],
@@ -329,7 +334,7 @@ export function buildSeed(): AppState {
     }),
     SP({
       id: "pk_photobooth",
-      activityId: "a_after",
+      experienceId: "a_after",
       name: "Photo Booth Sponsor",
       takes: "pick",
       spaceIds: ["sp_booth"],
@@ -343,20 +348,20 @@ export function buildSeed(): AppState {
   ];
 
   const sponsorships: Sponsorship[] = [
-    { id: "sh_stratus_demo", eventId: ev.id, activityId: "a_demo", packageId: "pk_demo_half", spaceId: "sp_left", date: addDays(S, 1), sponsor: "Stratus Cloud", particulars: [], contactIds: ["sc_ng", "sc_carter"], onSiteContact: "Taylor Quinn, DDN events", requiresPop: true },
-    { id: "sh_stratus_prom", eventId: ev.id, activityId: "a_promenade", packageId: "pk_promenade", spaceId: "sp_tables", priority: true, sponsor: "Stratus Cloud", particulars: [], contactIds: ["sc_ng"], onSiteContact: "Taylor Quinn, DDN events", requiresPop: true },
-    { id: "sh_vector_prom", eventId: ev.id, activityId: "a_promenade", packageId: "pk_promenade", spaceId: "sp_tables", sponsor: "Vector Compute", liaisonId: "p_admin_partner", particulars: ["Two Convergence screens for Vector Compute content"], contactIds: ["sc_chen"], onSiteContact: "Taylor Quinn, DDN events", requiresPop: true },
-    { id: "sh_contoso_col", eventId: ev.id, activityId: "a_pints", packageId: "pk_column", spaceId: "sp_column", sponsor: "Contoso Systems", particulars: [], contactIds: ["sc_brandt"] },
-    { id: "sh_vantage_cafe", eventId: ev.id, activityId: "a_cafe", packageId: "pk_cafe", spaceId: "sp_cafe", date: addDays(S, 1), sponsor: "Vantage Networks", particulars: [], contactIds: ["sc_ortiz"] },
-    { id: "sh_northwind_demo", eventId: ev.id, activityId: "a_demo", packageId: "pk_demo_full", date: addDays(S, 2), sponsor: "Northwind Compute", particulars: [], contactIds: ["sc_haddad"], requiresPop: true },
-    { id: "sh_northwind_booth", eventId: ev.id, activityId: "a_after", packageId: "pk_photobooth", spaceId: "sp_booth", sponsor: "Northwind Compute", particulars: [], contactIds: ["sc_haddad"], requiresPop: true },
-    { id: "sh_contoso_floor", eventId: ev.id, activityId: "a_after", packageId: "pk_floor", spaceId: "sp_floor3", sponsor: "Contoso Systems", particulars: [], contactIds: ["sc_brandt"] },
+    { id: "sh_stratus_demo", eventId: ev.id, experienceId: "a_demo", packageId: "pk_demo_half", spaceId: "sp_left", date: addDays(S, 1), sponsor: "Stratus Cloud", particulars: [], contactIds: ["sc_ng", "sc_carter"], onSiteContact: "Taylor Quinn, DDN events", requiresPop: true },
+    { id: "sh_stratus_prom", eventId: ev.id, experienceId: "a_promenade", packageId: "pk_promenade", spaceId: "sp_tables", priority: true, sponsor: "Stratus Cloud", particulars: [], contactIds: ["sc_ng"], onSiteContact: "Taylor Quinn, DDN events", requiresPop: true },
+    { id: "sh_vector_prom", eventId: ev.id, experienceId: "a_promenade", packageId: "pk_promenade", spaceId: "sp_tables", sponsor: "Vector Compute", liaisonId: "p_admin_partner", particulars: ["Two Convergence screens for Vector Compute content"], contactIds: ["sc_chen"], onSiteContact: "Taylor Quinn, DDN events", requiresPop: true },
+    { id: "sh_contoso_col", eventId: ev.id, experienceId: "a_pints", packageId: "pk_column", spaceId: "sp_column", sponsor: "Contoso Systems", particulars: [], contactIds: ["sc_brandt"] },
+    { id: "sh_vantage_cafe", eventId: ev.id, experienceId: "a_cafe", packageId: "pk_cafe", spaceId: "sp_cafe", date: addDays(S, 1), sponsor: "Vantage Networks", particulars: [], contactIds: ["sc_ortiz"] },
+    { id: "sh_northwind_demo", eventId: ev.id, experienceId: "a_demo", packageId: "pk_demo_full", date: addDays(S, 2), sponsor: "Northwind Compute", particulars: [], contactIds: ["sc_haddad"], requiresPop: true },
+    { id: "sh_northwind_booth", eventId: ev.id, experienceId: "a_after", packageId: "pk_photobooth", spaceId: "sp_booth", sponsor: "Northwind Compute", particulars: [], contactIds: ["sc_haddad"], requiresPop: true },
+    { id: "sh_contoso_floor", eventId: ev.id, experienceId: "a_after", packageId: "pk_floor", spaceId: "sp_floor3", sponsor: "Contoso Systems", particulars: [], contactIds: ["sc_brandt"] },
   ];
 
   // ---- Tasks, generated from the packages ----
   let n = 0;
   const nextId = () => `d${++n}`;
-  const ctx = { events: [ev], activities, packages, participants, sessions, sponsorships, deliverables: [] as Deliverable[] };
+  const ctx = { events: [ev], experiences, packages, participants, sessions, sponsorships, deliverables: [] as Deliverable[] };
   for (const s of sessions) ctx.deliverables.push(...sessionItems(ctx, s, nextId));
   for (const sh of sponsorships) ctx.deliverables.push(...sponsorshipItems(ctx, sh, nextId));
   const deliverables = ctx.deliverables;
@@ -466,5 +471,5 @@ export function buildSeed(): AppState {
 
   log.sort((a, b) => a.at.localeCompare(b.at));
 
-  return { version: STATE_VERSION, events: [ev], activities, participants, sessions, packages, sponsorships, deliverables, log, links: [] };
+  return { version: STATE_VERSION, events: [ev], activities, experiences, participants, sessions, packages, sponsorships, deliverables, log, links: [] };
 }

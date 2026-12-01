@@ -4,7 +4,7 @@ import * as React from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { PlusIcon } from "lucide-react";
-import { speakerLiaison, deliverablesFor, ownerLabel, personName, useStore } from "@/lib/store";
+import { activityOf, speakerLiaison, deliverablesFor, ownerLabel, personName, useStore } from "@/lib/store";
 import { PageHeader, RequireRole } from "@/components/app-shell";
 import { ADMIN_TYPE_LABEL, AddPerson, CopyLink, GROUP_LABEL, ROLE_LABEL } from "@/components/add-person";
 import { Button } from "@/components/ui/button";
@@ -13,17 +13,17 @@ import { NativeSelect } from "@/components/ui/native-select";
 import { cn } from "@/lib/utils";
 import { Card } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { timeZoneOptions, tzAbbrev, canEditPackage, daysBetween, formatDate, formatDateTime, formatTime, isOverdue, isSuperAdmin, nextMove } from "@/lib/rules";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { PackageEditor } from "@/components/package-editor";
-import { ActivityEditor } from "@/components/activity-editor";
+import { ExperienceEditor } from "@/components/experience-editor";
 import { openSpaces } from "@/lib/generate";
 import { sponsorshipName } from "@/lib/store";
 import { PackageOverview } from "@/components/included";
-import type { Participant, Activity, PackageTemplate, Role } from "@/lib/types";
+import type { Activity, Participant, Experience, PackageTemplate, Role } from "@/lib/types";
 
 function Directory() {
   const store = useStore();
@@ -178,25 +178,25 @@ function Packages() {
   const { state, me } = useStore();
   const ev = state.events[0];
   const can = canEditPackage(me);
-  const [editing, setEditing] = React.useState<{ kind: PackageTemplate["kind"]; pk?: PackageTemplate; activityId?: string } | null>(null);
-  const acts = state.activities.filter((a) => a.usedBy !== "Other");
+  const [editing, setEditing] = React.useState<{ kind: PackageTemplate["kind"]; pk?: PackageTemplate; experienceId?: string } | null>(null);
+  const acts = state.experiences.filter((a) => a.usedBy !== "Other");
   return (
     <div className="space-y-8">
       {!can && <p className="text-muted-foreground text-sm">Only super admins can change packages for now.</p>}
       {acts.map((a) => {
         const kind: PackageTemplate["kind"] = a.usedBy === "Sponsors" ? "sponsor" : "speaker";
-        const pks = state.packages.filter((p) => p.activityId === a.id);
+        const pks = state.packages.filter((p) => p.experienceId === a.id);
         return (
           <section key={a.id} className="space-y-3">
             <div className="flex items-end justify-between gap-2 border-b pb-2">
               <div>
                 <h2 className="text-xl font-semibold">{a.name}</h2>
                 <p className="text-muted-foreground text-sm">
-                  {a.venue} · {kind === "sponsor" ? "Sponsorships" : "Sessions"}
+                  {activityOf(state, a)?.name} · {kind === "sponsor" ? "Sponsorships" : "Sessions"}
                 </p>
               </div>
               {can && (kind === "sponsor" || pks.length === 0) && (
-                <Button variant="outline" size="sm" onClick={() => setEditing({ kind, activityId: a.id })}>
+                <Button variant="outline" size="sm" onClick={() => setEditing({ kind, experienceId: a.id })}>
                   <PlusIcon /> New package
                 </Button>
               )}
@@ -204,7 +204,7 @@ function Packages() {
             {pks.length === 0 && <p className="text-muted-foreground text-sm">No packages yet.</p>}
             {pks.map((pk) => {
               const sold = state.sponsorships.filter((s) => s.packageId === pk.id);
-              const users = kind === "sponsor" ? sold.length : state.sessions.filter((s) => s.activityId === a.id).length;
+              const users = kind === "sponsor" ? sold.length : state.sessions.filter((s) => s.experienceId === a.id).length;
               const spaceNames = (pk.spaceIds ?? []).map((id) => a.spaces.find((x) => x.id === id)?.name).filter(Boolean).join(", ");
               const days = a.schedule.map((b) => b.date);
               const openDays = pk.perDay ? days.filter((d) => openSpaces(state, pk.id, d).open).length : 0;
@@ -253,31 +253,124 @@ function Packages() {
           </section>
         );
       })}
-      {editing && <PackageEditor initial={editing.pk} kind={editing.kind} activityId={editing.activityId} onClose={() => setEditing(null)} />}
+      {editing && <PackageEditor initial={editing.pk} kind={editing.kind} experienceId={editing.experienceId} onClose={() => setEditing(null)} />}
     </div>
   );
 }
 
-/** Activities: where each one is, when it runs, and its fixtures. */
+/** Activities: the DDN-named parts of the event, each at a venue with an address. */
 function Activities() {
+  const { state, me, saveActivity, deleteActivity } = useStore();
+  const can = isSuperAdmin(me);
+  const [editing, setEditing] = React.useState<Activity | null>(null);
+  const [error, setError] = React.useState("");
+  const blank = (): Activity => ({ id: `act_${Math.random().toString(36).slice(2, 8)}`, eventId: state.events[0].id, name: "", venueName: "", venueAddress: "" });
+  return (
+    <div className="space-y-4">
+      {can && (
+        <div className="flex justify-end">
+          <Button variant="outline" size="sm" onClick={() => setEditing(blank())}>
+            <PlusIcon /> Add activity
+          </Button>
+        </div>
+      )}
+      <div className="grid gap-3 md:grid-cols-2">
+        {state.activities.map((g) => {
+          const n = state.experiences.filter((x) => x.activityId === g.id);
+          return (
+            <Card key={g.id} className={cn("gap-1 px-6 py-4", can && "hover:bg-muted/30 cursor-pointer")} onClick={() => can && setEditing(g)}>
+              <h3 className="text-lg font-semibold">{g.name}</h3>
+              <p className="text-sm">{g.venueName}</p>
+              <p className="text-muted-foreground text-sm">{g.venueAddress}</p>
+              <p className="text-sm">
+                <span className="font-semibold">Experiences: </span>
+                {n.length ? n.map((x) => x.name).join(", ") : "None yet"}
+              </p>
+            </Card>
+          );
+        })}
+      </div>
+      {editing && (
+        <Dialog open onOpenChange={(v) => !v && (setEditing(null), setError(""))}>
+          <DialogContent>
+            <DialogHeader>
+              <DialogTitle>{state.activities.some((x) => x.id === editing.id) ? `Edit ${editing.name}` : "Add an activity"}</DialogTitle>
+              <DialogDescription>A DDN-named part of the event, like Convergence or After Dark, at one venue.</DialogDescription>
+            </DialogHeader>
+            <form
+              id="activity-form"
+              className="space-y-3"
+              onSubmit={(e) => {
+                e.preventDefault();
+                saveActivity({ ...editing, name: editing.name.trim(), venueName: editing.venueName.trim(), venueAddress: editing.venueAddress.trim() });
+                setEditing(null);
+              }}
+            >
+              <div className="space-y-1.5">
+                <Label htmlFor="g-name">Name</Label>
+                <Input id="g-name" required value={editing.name} onChange={(e) => setEditing({ ...editing, name: e.target.value })} placeholder="Convergence" />
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="g-venue">Venue name</Label>
+                <Input id="g-venue" required value={editing.venueName} onChange={(e) => setEditing({ ...editing, venueName: e.target.value })} placeholder="Revel Motor Row" />
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="g-address">Venue address</Label>
+                <Input id="g-address" required value={editing.venueAddress} onChange={(e) => setEditing({ ...editing, venueAddress: e.target.value })} placeholder="Street, city, state, ZIP" />
+              </div>
+              {error && <p className="text-destructive text-sm">{error}</p>}
+            </form>
+            <DialogFooter className="sm:justify-between">
+              {state.activities.some((x) => x.id === editing.id) ? (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  className="text-destructive"
+                  onClick={() => {
+                    const why = deleteActivity(editing.id);
+                    if (why) setError(why);
+                    else setEditing(null);
+                  }}
+                >
+                  Delete activity
+                </Button>
+              ) : (
+                <span />
+              )}
+              <Button type="submit" form="activity-form">
+                Save activity
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+      )}
+    </div>
+  );
+}
+
+/** Experiences by activity: where each one is, when it runs, and its spaces. */
+function Experiences() {
   const { state, me } = useStore();
   const can = isSuperAdmin(me);
-  const [editing, setEditing] = React.useState<{ a?: Activity } | null>(null);
-  const venues = [...new Set(state.activities.map((a) => a.venue))];
+  const [editing, setEditing] = React.useState<{ a?: Experience } | null>(null);
   return (
     <div className="space-y-8">
       {can && (
         <div className="flex justify-end">
           <Button variant="outline" size="sm" onClick={() => setEditing({})}>
-            <PlusIcon /> Add activity
+            <PlusIcon /> Add experience
           </Button>
         </div>
       )}
-      {venues.map((v) => (
-        <section key={v} className="space-y-3">
-          <h2 className="border-b pb-2 text-xl font-semibold">{v}</h2>
-          {state.activities
-            .filter((a) => a.venue === v)
+      {state.activities.map((g) => (
+        <section key={g.id} className="space-y-3">
+          <div className="border-b pb-2">
+            <h2 className="text-xl font-semibold">{g.name}</h2>
+            <p className="text-muted-foreground text-sm">{g.venueName}</p>
+          </div>
+          {state.experiences.filter((a) => a.activityId === g.id).length === 0 && <p className="text-muted-foreground text-sm">No experiences yet.</p>}
+          {state.experiences
+            .filter((a) => a.activityId === g.id)
             .map((a) => (
               <Card key={a.id} className={cn("gap-1 px-6 py-4", can && "hover:bg-muted/30 cursor-pointer")} onClick={() => can && setEditing({ a })}>
                 <div className="flex items-start justify-between gap-2">
@@ -301,7 +394,7 @@ function Activities() {
             ))}
         </section>
       ))}
-      {editing && <ActivityEditor key={editing.a?.id ?? "new"} initial={editing.a} onClose={() => setEditing(null)} />}
+      {editing && <ExperienceEditor key={editing.a?.id ?? "new"} initial={editing.a} onClose={() => setEditing(null)} />}
     </div>
   );
 }
@@ -362,7 +455,7 @@ function EventSetup() {
             <Label htmlFor="ev-disclaimer">Note under package images</Label>
             <Textarea id="ev-disclaimer" rows={2} value={f.imageDisclaimer} onChange={(e) => setF({ ...f, imageDisclaimer: e.target.value })} />
           </div>
-          <p className="text-muted-foreground text-xs">Changing the show dates doesn&apos;t move activities, sessions or due dates.</p>
+          <p className="text-muted-foreground text-xs">Changing the show dates doesn&apos;t move experiences, sessions or due dates.</p>
           <div>
             <Button type="submit">{saved ? "Saved" : "Save event"}</Button>
           </div>
@@ -388,6 +481,7 @@ function Settings() {
         <TabsList>
           <TabsTrigger value="event">Event</TabsTrigger>
           <TabsTrigger value="activities">Activities</TabsTrigger>
+          <TabsTrigger value="experiences">Experiences</TabsTrigger>
           <TabsTrigger value="packages">Packages</TabsTrigger>
           <TabsTrigger value="directory">People</TabsTrigger>
           <TabsTrigger value="log">Activity log</TabsTrigger>
@@ -397,6 +491,9 @@ function Settings() {
         </TabsContent>
         <TabsContent value="activities" className="pt-3">
           <Activities />
+        </TabsContent>
+        <TabsContent value="experiences" className="pt-3">
+          <Experiences />
         </TabsContent>
         <TabsContent value="packages" className="pt-3">
           <Packages />

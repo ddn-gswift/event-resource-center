@@ -36,7 +36,7 @@ function Board() {
     mine: rows.filter((r) => r.d.reviewerId === me?.id && nextMove(r.d) === "ddn").length,
   };
 
-  const actName = (id: string) => state.activities.find((a) => a.id === id)?.name;
+  const actName = (id: string) => state.experiences.find((a) => a.id === id)?.name;
   const filtered = rows
     .filter(({ d, o }) => {
       if (activity !== "all" && o.activity !== actName(activity)) return false;
@@ -82,9 +82,9 @@ function Board() {
       </div>
       <div className="mb-4 grid gap-2 sm:grid-cols-4">
         <Input placeholder="Search person, sponsor, session" value={q} onChange={(e) => setQ(e.target.value)} />
-        <NativeSelect value={activity} onChange={(e) => setActivity(e.target.value)} aria-label="Activity">
-          <option value="all">All activities</option>
-          {state.activities.map((a) => (
+        <NativeSelect value={activity} onChange={(e) => setActivity(e.target.value)} aria-label="Experience">
+          <option value="all">All experiences</option>
+          {state.experiences.map((a) => (
             <option key={a.id} value={a.id}>
               {a.name}
             </option>
@@ -133,7 +133,7 @@ function Board() {
               <TableHead className="pl-4">Due</TableHead>
               <TableHead>Item</TableHead>
               <TableHead>Who</TableHead>
-              <TableHead>Activity</TableHead>
+              <TableHead>Experience</TableHead>
               <TableHead>Status</TableHead>
               <TableHead>Next move</TableHead>
               <TableHead className="pr-4">Reviewer</TableHead>

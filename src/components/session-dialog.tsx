@@ -12,7 +12,7 @@ import type { AppState, Session } from "@/lib/types";
 
 export function toCSV(state: AppState) {
   const esc = (v: string) => (/[",\n]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v);
-  const header = ["Date", "Start", "End", "Activity", "Place", "Session", "Speakers", "Companies", "Presentation status", "Presentation file or link", "Presentation submitted"];
+  const header = ["Date", "Start", "End", "Experience", "Place", "Session", "Speakers", "Companies", "Presentation status", "Presentation file or link", "Presentation submitted"];
   const rows = [...state.sessions]
     .sort((a, b) => (a.date + a.start).localeCompare(b.date + b.start))
     .map((s) => {
@@ -23,7 +23,7 @@ export function toCSV(state: AppState) {
         s.date,
         s.start,
         s.end,
-        state.activities.find((a) => a.id === s.activityId)?.name ?? "",
+        state.experiences.find((a) => a.id === s.experienceId)?.name ?? "",
         s.place,
         s.title,
         speakers.map((p) => p!.name).join("; "),
@@ -50,7 +50,7 @@ export type Draft = Omit<Session, "id" | "eventId">;
 
 /** Sessions in the same location whose times overlap this one. */
 export function overlaps(sessions: Session[], draft: Draft, ignoreId?: string) {
-  return sessions.filter((s) => s.id !== ignoreId && s.activityId === draft.activityId && s.date === draft.date && draft.start < s.end && s.start < draft.end);
+  return sessions.filter((s) => s.id !== ignoreId && s.experienceId === draft.experienceId && s.date === draft.date && draft.start < s.end && s.start < draft.end);
 }
 
 export function SessionDialog({
@@ -96,7 +96,7 @@ function SessionForm({ initial, onSave, sessionId }: { initial: Draft; onSave: (
   const set = <K extends keyof Draft>(k: K, v: Draft[K]) => setDraft((d) => ({ ...d, [k]: v }));
   const clash = overlaps(state.sessions, draft, sessionId);
   // Sessions sit inside the activity's own times (booth theater runs Tue to Thu, 10am to 6pm).
-  const act = state.activities.find((a) => a.id === draft.activityId);
+  const act = state.experiences.find((a) => a.id === draft.experienceId);
   const fits = !act || act.schedule.some((b) => b.date === draft.date && b.start <= draft.start && draft.end <= (b.end < b.start ? "24:00" : b.end));
   const runs = (act?.schedule ?? []).map((b) => `${formatDate(b.date, { weekday: "short", month: "short", day: "numeric" })} ${formatTime(b.start)} to ${formatTime(b.end)}`).join("; ");
 
@@ -107,7 +107,7 @@ function SessionForm({ initial, onSave, sessionId }: { initial: Draft; onSave: (
             e.preventDefault();
             if (draft.end <= draft.start || clash.length || !fits) return;
             // The place comes from the location, so nobody has to type it.
-            onSave({ ...draft, place: state.activities.find((a) => a.id === draft.activityId)?.place ?? draft.place });
+            onSave({ ...draft, place: state.experiences.find((a) => a.id === draft.experienceId)?.place ?? draft.place });
           }}
         >
           <div className="space-y-1.5">
@@ -115,12 +115,12 @@ function SessionForm({ initial, onSave, sessionId }: { initial: Draft; onSave: (
             <Input id="title" required value={draft.title} onChange={(e) => set("title", e.target.value)} />
           </div>
           <div className="space-y-1.5">
-            <Label htmlFor="activity">Activity</Label>
-            <NativeSelect id="activity" value={draft.activityId} onChange={(e) => set("activityId", e.target.value)}>
-              {[...new Set(state.activities.filter((a) => a.usedBy === "Speakers").map((a) => a.venue))].map((venue) => (
-                <optgroup key={venue} label={venue}>
-                  {state.activities
-                    .filter((a) => a.usedBy === "Speakers" && a.venue === venue)
+            <Label htmlFor="activity">Experience</Label>
+            <NativeSelect id="activity" value={draft.experienceId} onChange={(e) => set("experienceId", e.target.value)}>
+              {state.activities.map((g) => (
+                <optgroup key={g.id} label={g.name}>
+                  {state.experiences
+                    .filter((a) => a.usedBy === "Speakers" && a.activityId === g.id)
                     .map((a) => (
                       <option key={a.id} value={a.id}>
                         {a.name}

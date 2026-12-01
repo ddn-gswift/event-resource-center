@@ -27,7 +27,7 @@ const SPEAKER_ITEMS: PackageItem[] = [
 const FIXED = new Set(["brand", "pop_request", "pop_delivery"]);
 type Tpl = { label: string; href: string };
 
-export function PackageEditor({ initial, kind, activityId, onClose }: { initial?: PackageTemplate; kind: PackageTemplate["kind"]; activityId?: string; onClose: () => void }) {
+export function PackageEditor({ initial, kind, experienceId, onClose }: { initial?: PackageTemplate; kind: PackageTemplate["kind"]; experienceId?: string; onClose: () => void }) {
   return (
     <Dialog open onOpenChange={(v) => !v && onClose()}>
       <DialogContent className="sm:max-w-2xl">
@@ -35,19 +35,19 @@ export function PackageEditor({ initial, kind, activityId, onClose }: { initial?
           <DialogTitle>{initial ? `Edit ${initial.name}` : `New ${kind === "sponsor" ? "sponsorship" : "session"} package`}</DialogTitle>
           <DialogDescription>What it is, how it&apos;s sold, and what the {kind === "sponsor" ? "sponsor" : "speaker"} has to do. Sponsors already on it get new tasks and new dates, unless a date was moved by hand.</DialogDescription>
         </DialogHeader>
-        <PackageForm initial={initial} kind={kind} activityId={activityId} onDone={onClose} />
+        <PackageForm initial={initial} kind={kind} experienceId={experienceId} onDone={onClose} />
       </DialogContent>
     </Dialog>
   );
 }
 
-function PackageForm({ initial, kind, activityId: startActivity, onDone }: { initial?: PackageTemplate; kind: PackageTemplate["kind"]; activityId?: string; onDone: () => void }) {
+function PackageForm({ initial, kind, experienceId: startActivity, onDone }: { initial?: PackageTemplate; kind: PackageTemplate["kind"]; experienceId?: string; onDone: () => void }) {
   const { state, savePackage } = useStore();
   const ev = state.events[0];
-  const activities = state.activities.filter((a) => a.usedBy === (kind === "sponsor" ? "Sponsors" : "Speakers"));
+  const experiences = state.experiences.filter((a) => a.usedBy === (kind === "sponsor" ? "Sponsors" : "Speakers"));
   const [name, setName] = React.useState(initial?.name ?? "");
-  const [activityId, setActivityId] = React.useState(initial?.activityId ?? startActivity ?? activities[0]?.id ?? "");
-  const activity = state.activities.find((a) => a.id === activityId);
+  const [experienceId, setActivityId] = React.useState(initial?.experienceId ?? startActivity ?? experiences[0]?.id ?? "");
+  const activity = state.experiences.find((a) => a.id === experienceId);
   const [particulars, setParticulars] = React.useState((initial?.particulars ?? []).join("\n"));
   const [samples, setSamples] = React.useState<SampleImage[]>(initial?.samples ?? []);
   const [perDay, setPerDay] = React.useState(!!initial?.perDay);
@@ -76,7 +76,7 @@ function PackageForm({ initial, kind, activityId: startActivity, onDone }: { ini
         savePackage({
           id: initial?.id ?? uid("pk"),
           kind,
-          activityId,
+          experienceId,
           name: name.trim(),
           particulars: particulars.split("\n").map((x) => x.trim()).filter(Boolean),
           samples: samples.length ? samples : undefined,
@@ -96,17 +96,17 @@ function PackageForm({ initial, kind, activityId: startActivity, onDone }: { ini
             <Input id="pk-name" required value={name} onChange={(e) => setName(e.target.value)} placeholder={kind === "sponsor" ? "Demo Zone Half Takeover" : "DDN Booth Theater Session"} />
           </div>
           <div className="space-y-1.5">
-            <Label htmlFor="pk-act">Activity</Label>
+            <Label htmlFor="pk-act">Experience</Label>
             <NativeSelect
               id="pk-act"
-              value={activityId}
+              value={experienceId}
               disabled={!!initial}
               onChange={(e) => {
                 setActivityId(e.target.value);
                 setSpaceIds([]);
               }}
             >
-              {activities.map((a) => (
+              {experiences.map((a) => (
                 <option key={a.id} value={a.id}>
                   {a.name}
                 </option>
@@ -136,7 +136,7 @@ function PackageForm({ initial, kind, activityId: startActivity, onDone }: { ini
               <Label htmlFor="pk-takes">Takes</Label>
               <NativeSelect id="pk-takes" value={takes} onChange={(e) => setTakes(e.target.value as typeof takes)}>
                 <option value="pick">One space, picked when added</option>
-                <option value="all">Every space at {activity?.name ?? "the activity"}</option>
+                <option value="all">Every space at {activity?.name ?? "the experience"}</option>
                 <option value="none">No space, no limit</option>
               </NativeSelect>
             </div>
@@ -145,7 +145,7 @@ function PackageForm({ initial, kind, activityId: startActivity, onDone }: { ini
             <fieldset className="space-y-1.5">
               <legend className="text-sm font-medium">Which spaces</legend>
               {pickable.length === 0 ? (
-                <p className="text-muted-foreground text-sm">{activity?.name} has no spaces yet. Add them on the activity.</p>
+                <p className="text-muted-foreground text-sm">{activity?.name} has no spaces yet. Add them on the experience.</p>
               ) : (
                 <div className="grid gap-1 sm:grid-cols-2">
                   {pickable.map((x) => (
@@ -161,7 +161,7 @@ function PackageForm({ initial, kind, activityId: startActivity, onDone }: { ini
           )}
           <p className="text-muted-foreground text-xs">
             {takes === "all"
-              ? `A ${perDay ? "day's " : ""}sale blocks every space at ${activity?.name ?? "the activity"}, so no other package there can sell ${perDay ? "that day" : ""}.`
+              ? `A ${perDay ? "day's " : ""}sale blocks every space at ${activity?.name ?? "the experience"}, so no other package there can sell ${perDay ? "that day" : ""}.`
               : takes === "pick"
                 ? `The sponsor gets one of the ticked spaces. Each space is sold up to its count${perDay ? ", per day" : ""}.`
                 : "Can be sold any number of times."}

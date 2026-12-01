@@ -5,7 +5,7 @@ import { buildSeed, STATE_VERSION } from "./seed";
 import { rollUpReviews, reviewPieces, REVIEW_LABEL, rollUpParts, canEditPackage, isSuperAdmin, KIT_SLOTS, today } from "./rules";
 import { clearFiles, deleteFile, putFile } from "./files";
 import { itemsAddedByPackage, openSpaces, sessionItems, sponsorshipItems } from "./generate";
-import type { UploadReview, PartStatus, Activity, AppState, Deliverable, EventRecord, KitSlot, PackageTemplate, Participant, Session, Sponsorship, Status, SubmissionContent } from "./types";
+import type { Activity, UploadReview, PartStatus, Experience, AppState, Deliverable, EventRecord, KitSlot, PackageTemplate, Participant, Session, Sponsorship, Status, SubmissionContent } from "./types";
 
 // Mock backend. Everything lives in this browser's localStorage. Each action
 // here maps to one future Supabase call (insert, update, storage upload,
@@ -53,9 +53,13 @@ interface Store {
   setWrapped: (wrapped: boolean) => void;
   /** Super admin only: event details, activity locations, agenda blocks. */
   updateEvent: (patch: Partial<Pick<EventRecord, "name" | "venue" | "startDate" | "endDate" | "timeZone" | "imageDisclaimer">>) => void;
+  saveExperience: (activity: Experience) => void;
+  /** Super admin: an activity (Convergence, After Dark) and its venue. */
   saveActivity: (activity: Activity) => void;
   /** Returns why it can't be deleted, or null when it was. */
   deleteActivity: (id: string) => string | null;
+  /** Returns why it can't be deleted, or null when it was. */
+  deleteExperience: (id: string) => string | null;
   deliverPop: (deliverableId: string) => void;
   postProof: (deliverableId: string, content: SubmissionContent, note?: string, file?: File, part?: string) => void;
   setPartStatus: (deliverableId: string, part: string, status: PartStatus, comment?: string) => void;
@@ -273,7 +277,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         // A sponsor's POP tag covers all its packages, so a new package follows the existing one.
         const existing = s.sponsorships.find((x) => x.sponsor === sponsor);
         const pop = existing ? !!existing.requiresPop : !!requiresPop;
-        const sh: Sponsorship = { id: uid("sh"), eventId: s.events[0].id, activityId: pk.activityId, packageId, sponsor, spaceId: pk.takes === "pick" ? spaceId : undefined, priority: priority || undefined, date: pk.perDay ? date : undefined, particulars: extra ? [extra] : [], contactIds, requiresPop: pop, liaisonId: existing ? existing.liaisonId : liaisonId };
+        const sh: Sponsorship = { id: uid("sh"), eventId: s.events[0].id, experienceId: pk.experienceId, packageId, sponsor, spaceId: pk.takes === "pick" ? spaceId : undefined, priority: priority || undefined, date: pk.perDay ? date : undefined, particulars: extra ? [extra] : [], contactIds, requiresPop: pop, liaisonId: existing ? existing.liaisonId : liaisonId };
         const items = sponsorshipItems({ ...s, sponsorships: [...s.sponsorships, sh] }, sh, () => uid("d"));
         return logEntry({ ...s, sponsorships: [...s.sponsorships, sh], deliverables: [...s.deliverables, ...items] }, `Added ${sponsor}: ${sponsorshipName(s, pk.name, { spaceId, packageId, date: pk.perDay ? date : undefined })}`);
       });
@@ -316,7 +320,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         // New items flow to everyone already on this package. Removed items stay where they are.
         const added = itemsAddedByPackage(next, pk, () => uid("d"));
         // Date changes reach tasks already created from this package, unless someone moved that task by hand.
-        const owners = new Set(pk.kind === "sponsor" ? s.sponsorships.filter((x) => x.packageId === pk.id).map((x) => x.id) : s.sessions.filter((x) => x.activityId === pk.activityId).map((x) => x.id));
+        const owners = new Set(pk.kind === "sponsor" ? s.sponsorships.filter((x) => x.packageId === pk.id).map((x) => x.id) : s.sessions.filter((x) => x.experienceId === pk.experienceId).map((x) => x.id));
         const moved = s.deliverables.map((d) => {
           const it = pk.items.find((i) => i.key === d.itemKey);
           return it && owners.has(d.ownerId) && !d.dueOverridden && d.dueDate !== it.dueDate ? { ...d, dueDate: it.dueDate } : d;
@@ -333,13 +337,13 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       if (!isSuperAdmin(me)) return;
       update((s) => logEntry({ ...s, events: s.events.map((e, i) => (i === 0 ? { ...e, ...patch } : e)) }, "Changed event details", undefined, Object.values(patch).join(", ")));
     },
-    saveActivity(activity) {
+    saveExperience(activity) {
       if (!isSuperAdmin(me)) return;
       update((s) => {
-        const exists = s.activities.some((a) => a.id === activity.id);
+        const exists = s.experiences.some((a) => a.id === activity.id);
         return logEntry(
-          { ...s, activities: exists ? s.activities.map((a) => (a.id === activity.id ? activity : a)) : [...s.activities, activity] },
-          `${exists ? "Changed" : "Added"} activity "${activity.name}"`
+          { ...s, experiences: exists ? s.experiences.map((a) => (a.id === activity.id ? activity : a)) : [...s.experiences, activity] },
+          `${exists ? "Changed" : "Added"} experience "${activity.name}"`
         );
       });
     },
@@ -349,13 +353,28 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         return logEntry({ ...s, sponsorships: s.sponsorships.map((x) => (x.id === id ? { ...x, priority: on || undefined } : x)) }, `${sh?.sponsor}: priority placement ${on ? "on" : "off"}`);
       });
     },
+    saveActivity(activity) {
+      if (!isSuperAdmin(me)) return;
+      update((s) => {
+        const exists = s.activities.some((a) => a.id === activity.id);
+        return logEntry({ ...s, activities: exists ? s.activities.map((a) => (a.id === activity.id ? activity : a)) : [...s.activities, activity] }, `${exists ? "Changed" : "Added"} activity "${activity.name}"`);
+      });
+    },
     deleteActivity(id) {
       if (!isSuperAdmin(me)) return "Only super admins can delete activities.";
       const a = state.activities.find((x) => x.id === id);
-      const sessions = state.sessions.filter((x) => x.activityId === id).length;
-      const sponsors = state.sponsorships.filter((x) => x.activityId === id).length;
+      const n = state.experiences.filter((x) => x.activityId === id).length;
+      if (n) return `${a?.name} still has ${n} experience${n === 1 ? "" : "s"}. Move or delete them first.`;
+      update((s) => logEntry({ ...s, activities: s.activities.filter((x) => x.id !== id) }, `Deleted activity "${a?.name}"`));
+      return null;
+    },
+    deleteExperience(id) {
+      if (!isSuperAdmin(me)) return "Only super admins can delete experiences.";
+      const a = state.experiences.find((x) => x.id === id);
+      const sessions = state.sessions.filter((x) => x.experienceId === id).length;
+      const sponsors = state.sponsorships.filter((x) => x.experienceId === id).length;
       if (sessions || sponsors) return `${a?.name} still has ${[sessions && `${sessions} session${sessions === 1 ? "" : "s"}`, sponsors && `${sponsors} sponsor${sponsors === 1 ? "" : "s"}`].filter(Boolean).join(" and ")}. Move or remove them first.`;
-      update((s) => logEntry({ ...s, activities: s.activities.filter((x) => x.id !== id), packages: s.packages.filter((p) => p.activityId !== id) }, `Deleted activity "${a?.name}"`));
+      update((s) => logEntry({ ...s, experiences: s.experiences.filter((x) => x.id !== id), packages: s.packages.filter((p) => p.experienceId !== id) }, `Deleted experience "${a?.name}"`));
       return null;
     },
     setWrapped(wrapped) {
@@ -508,7 +527,7 @@ export function deliverablesFor(state: AppState, p: Participant): Deliverable[] 
 export function ownerLabel(state: AppState, d: Deliverable): { who: string; what: string; activity: string } {
   if (d.ownerType === "session") {
     const s = state.sessions.find((x) => x.id === d.ownerId);
-    const act = state.activities.find((a) => a.id === s?.activityId);
+    const act = state.experiences.find((a) => a.id === s?.experienceId);
     const person = d.participantId
       ? state.participants.find((p) => p.id === d.participantId)
       : state.participants.find((p) => p.id === s?.speakerIds[0]);
@@ -516,17 +535,22 @@ export function ownerLabel(state: AppState, d: Deliverable): { who: string; what
   }
   const sh = state.sponsorships.find((x) => x.id === d.ownerId);
   if (d.sponsorLevel) return { who: sh?.sponsor ?? "", what: d.label, activity: "All packages" };
-  const act = state.activities.find((a) => a.id === sh?.activityId);
+  const act = state.experiences.find((a) => a.id === sh?.experienceId);
   const pk = state.packages.find((p) => p.id === sh?.packageId);
   return { who: sh?.sponsor ?? "", what: sponsorshipName(state, pk?.name ?? "", sh), activity: act?.name ?? "" };
 }
 
+/** The activity an experience belongs to, for its name and venue. */
+export function activityOf(state: Pick<AppState, "activities">, exp?: { activityId: string }) {
+  return state.activities.find((a) => a.id === exp?.activityId);
+}
+
 /** "Demo Zone Half Takeover, Left Station, Tue, Dec 29" */
-export function sponsorshipName(state: Pick<AppState, "activities" | "packages">, packageName: string, sh?: { spaceId?: string; date?: string; packageId?: string }) {
+export function sponsorshipName(state: Pick<AppState, "experiences" | "packages">, packageName: string, sh?: { spaceId?: string; date?: string; packageId?: string }) {
   const pk = sh?.packageId ? state.packages.find((p) => p.id === sh.packageId) : undefined;
   // Only name the space when the package had a choice of spaces.
   const choice = !pk || (pk.spaceIds?.length ?? 0) > 1;
-  const space = sh?.spaceId && choice ? state.activities.flatMap((a) => a.spaces).find((x) => x.id === sh.spaceId) : undefined;
+  const space = sh?.spaceId && choice ? state.experiences.flatMap((a) => a.spaces).find((x) => x.id === sh.spaceId) : undefined;
   const day = sh?.date ? new Date(`${sh.date}T12:00:00`).toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" }) : "";
   // A pooled space ("Tables") adds nothing to the name; a named one ("Floor 3") does.
   return [packageName, space && space.count === 1 ? space.name : "", day].filter(Boolean).join(", ");

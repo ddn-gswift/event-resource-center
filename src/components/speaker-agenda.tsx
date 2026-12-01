@@ -11,14 +11,14 @@ import type { Participant } from "@/lib/types";
 export function SpeakerAgenda({ viewer }: { viewer: Participant }) {
   const { state } = useStore();
   const mine = state.sessions.filter((s) => s.speakerIds.includes(viewer.id));
-  const activityIds = [...new Set(mine.map((s) => s.activityId))];
+  const activityIds = [...new Set(mine.map((s) => s.experienceId))];
   if (activityIds.length === 0) return null;
 
   return (
     <>
       {activityIds.map((aid) => {
-        const act = state.activities.find((a) => a.id === aid)!;
-        const days = [...new Set(mine.filter((s) => s.activityId === aid).map((s) => s.date))].sort();
+        const act = state.experiences.find((a) => a.id === aid)!;
+        const days = [...new Set(mine.filter((s) => s.experienceId === aid).map((s) => s.date))].sort();
         return (
           <Card key={aid}>
             <CardHeader>
@@ -33,7 +33,7 @@ export function SpeakerAgenda({ viewer }: { viewer: Participant }) {
                   <p className="text-muted-foreground mb-2 text-sm font-medium">{formatDate(day, { weekday: "long", month: "long", day: "numeric" })}</p>
                   <ol className="divide-y rounded-md border">
                     {state.sessions
-                      .filter((s) => s.activityId === aid && s.date === day)
+                      .filter((s) => s.experienceId === aid && s.date === day)
                       .sort((a, b) => a.start.localeCompare(b.start))
                       .map((s) => {
                         const isMine = s.speakerIds.includes(viewer.id);

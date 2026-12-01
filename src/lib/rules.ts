@@ -165,7 +165,7 @@ export const TYPE_INFO: Record<DeliverableType, TypeInfo> = {
   },
 };
 
-/** Setup (activities, fixtures, packages) is super admin only for now. */
+/** Setup (experiences, fixtures, packages) is super admin only for now. */
 export function canEditPackage(me: Participant | null, kind?: PackageTemplate["kind"]) {
   void kind;
   return isSuperAdmin(me);

@@ -8,35 +8,33 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { NativeSelect } from "@/components/ui/native-select";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import type { Activity, ScheduleBlock } from "@/lib/types";
+import type { Experience, ScheduleBlock } from "@/lib/types";
 
 const uid = (p: string) => `${p}_${Math.random().toString(36).slice(2, 8)}`;
 
-/** Add or edit an activity: where it is, when it runs (one row per day), and its fixtures. */
-export function ActivityEditor({ initial, onClose }: { initial?: Activity; onClose: () => void }) {
-  const { state, saveActivity, deleteActivity } = useStore();
+/** Add or edit an experience: its activity, where it is in the venue, when it runs, and its spaces. */
+export function ExperienceEditor({ initial, onClose }: { initial?: Experience; onClose: () => void }) {
+  const { state, saveExperience, deleteExperience } = useStore();
   const ev = state.events[0];
-  const [a, setA] = React.useState<Activity>(
-    initial ?? { id: uid("a"), eventId: ev.id, name: "", venue: state.activities[0]?.venue ?? "", place: "", usedBy: "Sponsors", schedule: [{ date: ev.startDate, start: "10:00", end: "18:00" }], spaces: [], guidelines: [] }
+  const [a, setA] = React.useState<Experience>(
+    initial ?? { id: uid("a"), eventId: ev.id, name: "", activityId: state.activities[0]?.id ?? "", place: "", usedBy: "Sponsors", schedule: [{ date: ev.startDate, start: "10:00", end: "18:00" }], spaces: [], guidelines: [] }
   );
   const [error, setError] = React.useState("");
-  const set = <K extends keyof Activity>(k: K, v: Activity[K]) => setA((x) => ({ ...x, [k]: v }));
+  const set = <K extends keyof Experience>(k: K, v: Experience[K]) => setA((x) => ({ ...x, [k]: v }));
   const setBlock = (i: number, patch: Partial<ScheduleBlock>) => set("schedule", a.schedule.map((b, j) => (j === i ? { ...b, ...patch } : b)));
-  const venues = [...new Set(state.activities.map((x) => x.venue))];
-  const [newVenue, setNewVenue] = React.useState(false);
 
   return (
     <Dialog open onOpenChange={(v) => !v && onClose()}>
       <DialogContent className="sm:max-w-2xl">
         <DialogHeader>
-          <DialogTitle>{initial ? `Edit ${initial.name}` : "Add an activity"}</DialogTitle>
+          <DialogTitle>{initial ? `Edit ${initial.name}` : "Add an experience"}</DialogTitle>
           <DialogDescription>Where it happens, when, and what can be sold there.</DialogDescription>
         </DialogHeader>
         <form
           className="space-y-5"
           onSubmit={(e) => {
             e.preventDefault();
-            saveActivity({ ...a, name: a.name.trim(), venue: a.venue.trim(), place: a.place.trim(), spaces: a.spaces.filter((x) => x.name.trim()).map((x) => ({ ...x, name: x.name.trim() })) });
+            saveExperience({ ...a, name: a.name.trim(), place: a.place.trim(), spaces: a.spaces.filter((x) => x.name.trim()).map((x) => ({ ...x, name: x.name.trim() })) });
             onClose();
           }}
         >
@@ -47,43 +45,29 @@ export function ActivityEditor({ initial, onClose }: { initial?: Activity; onClo
             </div>
             <div className="space-y-1.5">
               <Label htmlFor="a-used">Holds</Label>
-              <NativeSelect id="a-used" value={a.usedBy} onChange={(e) => set("usedBy", e.target.value as Activity["usedBy"])}>
+              <NativeSelect id="a-used" value={a.usedBy} onChange={(e) => set("usedBy", e.target.value as Experience["usedBy"])}>
                 <option value="Sponsors">Sponsorships</option>
                 <option value="Speakers">Sessions</option>
                 <option value="Other">Agenda only</option>
               </NativeSelect>
             </div>
             <div className="space-y-1.5">
-              <Label htmlFor="a-venue">Venue</Label>
-              <NativeSelect
-                id="a-venue"
-                required
-                value={newVenue ? "__new__" : a.venue}
-                onChange={(e) => {
-                  if (e.target.value === "__new__") {
-                    setNewVenue(true);
-                    set("venue", "");
-                  } else {
-                    setNewVenue(false);
-                    set("venue", e.target.value);
-                  }
-                }}
-              >
+              <Label htmlFor="a-activity">Activity</Label>
+              <NativeSelect id="a-activity" required value={a.activityId} onChange={(e) => set("activityId", e.target.value)}>
                 <option value="" disabled>
-                  Choose a venue
+                  Choose an activity
                 </option>
-                {venues.map((v) => (
-                  <option key={v} value={v}>
-                    {v}
+                {state.activities.map((x) => (
+                  <option key={x.id} value={x.id}>
+                    {x.name} ({x.venueName})
                   </option>
                 ))}
-                <option value="__new__">New venue…</option>
               </NativeSelect>
-              {newVenue && <Input aria-label="New venue name" required autoFocus value={a.venue} onChange={(e) => set("venue", e.target.value)} placeholder="For example: Celeste, 111 W Hubbard St" />}
+              <p className="text-muted-foreground text-xs">New activities and venues are added on the Activities tab.</p>
             </div>
             <div className="space-y-1.5">
               <Label htmlFor="a-place">Where in the venue</Label>
-              <Input id="a-place" required value={a.place} onChange={(e) => set("place", e.target.value)} placeholder="For example: Booth bar and LED Column" />
+              <Input id="a-place" required value={a.place} onChange={(e) => set("place", e.target.value)} placeholder="For example: Main Stage" />
             </div>
           </div>
 
@@ -161,17 +145,17 @@ export function ActivityEditor({ initial, onClose }: { initial?: Activity; onClo
                 className="text-destructive"
                 onClick={() => {
                   if (!confirm(`Delete ${initial.name}? Its packages go too.`)) return;
-                  const why = deleteActivity(initial.id);
+                  const why = deleteExperience(initial.id);
                   if (why) setError(why);
                   else onClose();
                 }}
               >
-                Delete activity
+                Delete experience
               </Button>
             ) : (
               <span />
             )}
-            <Button type="submit">Save activity</Button>
+            <Button type="submit">Save experience</Button>
           </DialogFooter>
         </form>
       </DialogContent>

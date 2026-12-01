@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import { PlusIcon } from "lucide-react";
-import { useStore } from "@/lib/store";
+import { activityOf, useStore } from "@/lib/store";
 import { openSpaces } from "@/lib/generate";
 import { formatDate } from "@/lib/rules";
 import { Button } from "@/components/ui/button";
@@ -36,7 +36,7 @@ function AddForm({ sponsorName, onDone }: { sponsorName: string; onDone: () => v
   const { state } = store;
   // Sponsors are the companies with sponsorships or sponsor contacts.
   const sponsors = [...new Set([...state.sponsorships.map((s) => s.sponsor), ...state.participants.filter((p) => p.role === "sponsor_contact").map((p) => p.company)])].sort();
-  const sponsorActivities = state.activities.filter((a) => a.usedBy === "Sponsors");
+  const sponsorActivities = state.experiences.filter((a) => a.usedBy === "Sponsors");
   const packages = state.packages.filter((p) => p.kind === "sponsor");
 
   const [choice, setChoice] = React.useState(sponsorName || "");
@@ -44,7 +44,7 @@ function AddForm({ sponsorName, onDone }: { sponsorName: string; onDone: () => v
   const sponsor = choice === NEW ? newName.trim() : choice;
   const existing = state.sponsorships.find((s) => s.sponsor === sponsor);
 
-  const daysOf = (pk?: PackageTemplate) => (pk?.perDay ? (state.activities.find((a) => a.id === pk.activityId)?.schedule.map((b) => b.date) ?? []) : []);
+  const daysOf = (pk?: PackageTemplate) => (pk?.perDay ? (state.experiences.find((a) => a.id === pk.experienceId)?.schedule.map((b) => b.date) ?? []) : []);
   const avail = (pk: PackageTemplate, date?: string) => openSpaces(state, pk.id, pk.perDay ? date : undefined);
   const firstOpen = (pk: PackageTemplate) => {
     const days = daysOf(pk);
@@ -61,14 +61,14 @@ function AddForm({ sponsorName, onDone }: { sponsorName: string; onDone: () => v
   const [date, setDate] = React.useState<string | undefined>(startPk ? firstOpen(startPk).date : undefined);
   const [spaceId, setSpaceId] = React.useState<string | undefined>(startPk ? firstOpen(startPk).spaceId : undefined);
   const [priority, setPriority] = React.useState(false);
-  const act = state.activities.find((a) => a.id === pk?.activityId);
+  const act = state.experiences.find((a) => a.id === pk?.experienceId);
   const now = pk ? avail(pk, date) : { open: false, spaces: [] };
   const pickSpaces = pk?.takes === "pick" ? (act?.spaces ?? []).filter((x) => pk.spaceIds?.includes(x.id)) : [];
   const used = pk && act ? spaceUseFor(act.id) : new Map<string, number>();
-  function spaceUseFor(activityId: string) {
+  function spaceUseFor(experienceId: string) {
     const m = new Map<string, number>();
     for (const sh of state.sponsorships) {
-      if (sh.activityId !== activityId || !sh.spaceId) continue;
+      if (sh.experienceId !== experienceId || !sh.spaceId) continue;
       if (pk?.perDay && sh.date && date && sh.date !== date) continue;
       m.set(sh.spaceId, (m.get(sh.spaceId) ?? 0) + 1);
     }
@@ -137,9 +137,9 @@ function AddForm({ sponsorName, onDone }: { sponsorName: string; onDone: () => v
           }}
         >
           {sponsorActivities.map((a) => (
-            <optgroup key={a.id} label={`${a.name} (${a.venue})`}>
+            <optgroup key={a.id} label={`${a.name} (${activityOf(state, a)?.name ?? ""})`}>
               {packages
-                .filter((p) => p.activityId === a.id)
+                .filter((p) => p.experienceId === a.id)
                 .map((p) => (
                   <option key={p.id} value={p.id}>
                     {p.name}

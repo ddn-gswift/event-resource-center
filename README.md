@@ -16,10 +16,12 @@ Admins:
 
 ## How it fits together
 
-Activity, then spaces, then packages, then tasks.
+Event, then activities, then experiences, then packages and tasks.
 
-- **Activity.** Something that happens at a venue, on its own days and times: DDN Booth Theater runs Tue to Thu, 10am to 6pm. Activities hold sponsorships, sessions, or appear on the agenda only (Customer Workshop and CAB). An activity can't be deleted while sessions or sponsors are in it.
-- **Space.** What sponsor packages use up at an activity. A named spot is sold once (Left Station, Floor 2). A pool can be sold as many times as its count (Partner Tables, 12).
+- **Event.** The show: SC26, GTC. Dates and time zone.
+- **Activity.** A DDN-named part of the event at one venue, with the venue name and address: DDN Booth (McCormick Place), Convergence (Revel Motor Row), After Dark (Celeste). The agenda groups by activity.
+- **Experience.** What happens within an activity, on its own days and times, at a spot in the venue: Lightning Talks on the Main Stage, the DDN Demo Zone in Booth 4211. Experiences hold sessions or sponsorships, or are agenda only (Customer Workshop and CAB).
+- **Space.** What sponsor packages use up at an experience. A named spot is sold once (Left Station, Floor 2). A pool can be sold as many times as its count (Partner Tables, 12).
 - **Package.** What's sold, written like the prospectus: what's included, images, and how it's sold. Once for the event, or by the day. It takes one space picked when the sponsor is added, every space (a full takeover), or no space. A full takeover on Tuesday blocks both halves on Tuesday; a half on Tuesday blocks the full takeover on Tuesday.
 - **Tasks.** Each package lists the sponsor's tasks directly: artwork (with a template, and a different template per space where needed, like each After Dark floor), video loop, screen setup, messaging and graphics, proof (optionally in pieces). Each has its own due date and guidelines. Brand files (once per sponsor) and POP (for sponsors tagged as needing it) are added to every sponsor package.
 - **First pick.** A sponsorship can be marked First pick, so the events team knows who chooses placement first.
@@ -28,7 +30,7 @@ Activity, then spaces, then packages, then tasks.
 
 - **Agenda.** Each day, by venue, then activity, with Everything, Sponsorships and Sessions views. Each activity shows its hours, the sponsors in it (with the option, like "Left") and its sessions. Add a session or a sponsorship from here. Names open the sponsor or speaker page.
 - **All items.** Every task, opening on what needs action: overdue tasks and tasks with DDN.
-- **Setup.** Super admin only for now. Event (dates, time zone, the note under package images, the wrap switch for POP), Activities (where, when, and their spaces), Packages (how each is sold and its tasks), People and the Activity log. Editing opens in a panel on the right.
+- **Setup.** Super admin only for now. Event (dates, time zone, the note under package images, the wrap switch for POP), Activities (with venue name and address), Experiences (where in the venue, when, and their spaces), Packages (how each is sold and its tasks), People and the Activity log. Editing opens in a panel on the right.
 - **People** (in Setup). Click anyone to edit them or remove them. Removing someone takes them off their sessions and sponsorships, unless they are the only speaker or the only contact.
 - **DDN liaison.** Each sponsor and each speaker has a DDN liaison, shown to them with email and phone. Speakers default to the admin who owns their group; sponsors default to the sponsors admin. Change it on the sponsor or speaker page.
 - **Follow-up email.** On each sponsor and speaker page, "Copy follow-up email" writes an email for one person: what's overdue, what's ready to review, what's due in the next 14 days, and their own sign-in link. Edit it, copy it, or open it in your mail app. The app sends nothing itself.

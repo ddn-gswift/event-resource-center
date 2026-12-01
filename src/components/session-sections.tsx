@@ -1,7 +1,7 @@
 "use client";
 
 import { speakerPackageFor } from "@/lib/generate";
-import { useStore } from "@/lib/store";
+import { activityOf, useStore } from "@/lib/store";
 import { ItemRows } from "@/components/item-rows";
 import { Included, SpeakerGuidelinesButton } from "@/components/included";
 import { Badge } from "@/components/ui/badge";
@@ -25,8 +25,8 @@ export function SessionSection({
 }) {
   const { state, updateSession } = useStore();
   const ev = state.events[0];
-  const act = state.activities.find((a) => a.id === session.activityId)!;
-  const pk = speakerPackageFor(state, session.activityId);
+  const act = state.experiences.find((a) => a.id === session.experienceId)!;
+  const pk = speakerPackageFor(state, session.experienceId);
   const speakers = session.speakerIds.map((id) => state.participants.find((p) => p.id === id)!).filter(Boolean);
   const items = state.deliverables
     .filter((d) => d.ownerId === session.id && (!d.participantId || (!viewerId && audience === "admin") || d.participantId === viewerId))
@@ -49,6 +49,9 @@ export function SessionSection({
             <Badge variant="secondary">{act.name}</Badge>
             <span className="text-muted-foreground text-sm">
               {formatDate(session.date)} · {formatTime(session.start)} to {formatTime(session.end)} {tzAbbrev(ev.timeZone, session.date)} · {session.place}
+            </span>
+            <span className="text-muted-foreground w-full text-xs">
+              {activityOf(state, act)?.name}, {activityOf(state, act)?.venueName}, {activityOf(state, act)?.venueAddress}
             </span>
             {audience === "admin" && overdue > 0 && <Badge variant="destructive">{overdue} overdue</Badge>}
           </div>

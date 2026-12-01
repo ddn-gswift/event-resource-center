@@ -1,11 +1,10 @@
 // Data model. Kept Supabase-shaped (flat rows, string ids, foreign keys by id)
 // so the mock store can be swapped for Postgres tables later.
 //
-// Venue -> Activity -> Fixtures -> Packages -> Tasks
-// A venue is a place (DDN Booth 4211). An activity happens at a venue (Demo zone,
-// Pints and Petabytes) and has its own times. Fixtures are what's physically there
-// to brand or play content on. A package is what's sold: a set of fixtures plus
-// what's included. Each task in a package has its own due date.
+// Event -> Activity -> Experience -> Packages -> Tasks
+// The event is the show (SC26). An activity is a DDN-named part of it (DDN Booth, Convergence, After Dark)
+// at a venue with an address. An experience happens within an activity (Lightning Talks, the Demo Zone),
+// on its own times, and holds sessions or sponsorships. Spaces are what sponsor packages use up there.
 
 export type Role = "speaker" | "sponsor_contact" | "admin";
 
@@ -60,7 +59,7 @@ export interface EventRecord {
   note?: string;
 }
 
-/** One stretch of time an activity runs. Multi-day activities have one per day. */
+/** One stretch of time an activity runs. Multi-day experiences have one per day. */
 export interface ScheduleBlock {
   date: string;
   start: string;
@@ -80,20 +79,29 @@ export interface Space {
   count: number;
 }
 
+/** A DDN-named part of the event, like Convergence or After Dark, at one venue. */
 export interface Activity {
   id: string;
   eventId: string;
   name: string;
-  /** Groups activities on the agenda, like DDN Booth 4211 or Convergence. */
-  venue: string;
-  /** Where inside the venue. */
+  venueName: string;
+  venueAddress: string;
+}
+
+export interface Experience {
+  id: string;
+  eventId: string;
+  /** The activity it's part of. */
+  activityId: string;
+  name: string;
+  /** Where inside the venue, like Main Stage or Booth 4211, coffee bar. */
   place: string;
   /** Who it's for. "Other" is on the agenda only (the CAB, the gala). */
   usedBy: "Speakers" | "Sponsors" | "Other";
   schedule: ScheduleBlock[];
-  /** Sponsor activities: what can be sold and how many at once. */
+  /** Sponsor experiences: what can be sold and how many at once. */
   spaces: Space[];
-  /** Speaker activities: guidelines in a popup, with downloads. */
+  /** Speaker experiences: guidelines in a popup, with downloads. */
   guidelines: string[];
   resources?: { label: string; href: string; kind: "pdf" | "pptx" | "png" }[];
 }
@@ -117,7 +125,7 @@ export interface Participant {
 export interface Session {
   id: string;
   eventId: string;
-  activityId: string;
+  experienceId: string;
   title: string;
   date: string; // YYYY-MM-DD
   start: string; // HH:MM, event local time
@@ -163,7 +171,7 @@ export interface PackageTemplate {
   id: string;
   samples?: SampleImage[];
   kind: "sponsor" | "speaker";
-  activityId: string;
+  experienceId: string;
   name: string;
   /** What's included. */
   particulars: string[];
@@ -184,7 +192,7 @@ export interface Sponsorship {
   liaisonId?: string;
   id: string;
   eventId: string;
-  activityId: string;
+  experienceId: string;
   packageId: string;
   sponsor: string;
   /** The space they have, like the Left station or Floor 3. */
@@ -295,6 +303,7 @@ export interface AppState {
   version: number;
   events: EventRecord[];
   activities: Activity[];
+  experiences: Experience[];
   participants: Participant[];
   sessions: Session[];
   packages: PackageTemplate[];

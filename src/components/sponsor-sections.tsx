@@ -1,7 +1,7 @@
 "use client";
 
 import { LockIcon } from "lucide-react";
-import { sponsorshipName, sponsorLiaison, itemsFor, useStore } from "@/lib/store";
+import { activityOf, sponsorshipName, sponsorLiaison, itemsFor, useStore } from "@/lib/store";
 import { ItemRows } from "@/components/item-rows";
 import { PackageOverview } from "@/components/included";
 import { LiaisonContact, LiaisonPicker } from "@/components/liaison";
@@ -72,7 +72,7 @@ export function SponsorSections({
       </Card>
 
       {sponsorships.map((sh) => {
-        const act = state.activities.find((a) => a.id === sh.activityId)!;
+        const act = state.experiences.find((a) => a.id === sh.experienceId)!;
         const pk = state.packages.find((p) => p.id === sh.packageId);
         const items = itemsFor(state, sh.id).filter((d) => !d.sponsorLevel && d.type !== "pop_report");
         const overdue = items.filter((d) => isOverdue(d)).length;
@@ -86,8 +86,11 @@ export function SponsorSections({
                     {sh.priority && <Badge variant="outline" className="border-action text-foreground ml-2 align-middle">First pick</Badge>}
                   </CardTitle>
                   <CardDescription className="mt-1">
-                    {act.name} · {act.place}
+                    {[activityOf(state, act)?.name, act.name, act.place].filter(Boolean).join(" · ")}
                     {sh.onSiteContact && ` · On site: ${sh.onSiteContact}`}
+                    <span className="block">
+                      {activityOf(state, act)?.venueName}, {activityOf(state, act)?.venueAddress}
+                    </span>
                   </CardDescription>
                 </div>
                 {audience === "admin" && (

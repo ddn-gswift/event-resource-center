@@ -3,7 +3,7 @@
 import { CheckIcon, DownloadIcon, FileTextIcon, ImageIcon, PresentationIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
-import type { Activity, SampleImage } from "@/lib/types";
+import type { Experience, SampleImage } from "@/lib/types";
 import { ImageCarousel } from "@/components/samples";
 
 /** What the sponsor or speaker gets. Sits above the tasks so it reads first. */
@@ -54,7 +54,7 @@ export function TaskGuidelines({ items }: { items?: string[] }) {
 const ICON = { pdf: FileTextIcon, pptx: PresentationIcon, png: ImageIcon };
 
 /** Speaker guidelines in a popup, with the PDF and templates to download. */
-export function SpeakerGuidelinesButton({ activity, size = "sm" }: { activity: Activity; size?: "sm" | "default" }) {
+export function SpeakerGuidelinesButton({ activity, size = "sm" }: { activity: Experience; size?: "sm" | "default" }) {
   if (!activity.guidelines.length && !activity.resources?.length) return null;
   return (
     <Dialog>

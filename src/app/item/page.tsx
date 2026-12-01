@@ -575,7 +575,7 @@ function ItemView() {
   const backHref = !isAdmin ? "/portal/" : sponsorship ? `/admin/sponsor/?s=${encodeURIComponent(sponsorship.sponsor)}` : d.participantId ? `/admin/speaker/?id=${d.participantId}` : "/admin/";
   const backLabel = !isAdmin ? "Back" : sponsorship ? sponsorship.sponsor : d.participantId ? personName(state, d.participantId) : "Agenda";
   const session = d.ownerType === "session" ? state.sessions.find((s) => s.id === d.ownerId) : null;
-  const activity = state.activities.find((a) => a.id === (session?.activityId ?? sponsorship?.activityId));
+  const activity = state.experiences.find((a) => a.id === (session?.experienceId ?? sponsorship?.experienceId));
   const own = d.submissions.filter((s) => !s.isProof);
 
   // Participants can submit until the item locks; admins can always remove a bad file.

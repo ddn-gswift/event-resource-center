@@ -14,7 +14,7 @@ import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
 import { formatDate, formatTime, isDone, isOverdue, tzAbbrev } from "@/lib/rules";
 import { cn } from "@/lib/utils";
-import type { Activity, Session } from "@/lib/types";
+import type { Experience, Session } from "@/lib/types";
 
 type View = "all" | "speakers" | "sponsors";
 
@@ -31,18 +31,18 @@ function Agenda() {
   const [addingSession, setAddingSession] = React.useState(false);
   const [addingSponsor, setAddingSponsor] = React.useState(false);
 
-  const show = (a: Activity) => view === "all" || (view === "speakers" ? a.usedBy === "Speakers" : a.usedBy === "Sponsors");
-  const days = [...new Set([...state.activities.flatMap((a) => a.schedule.map((b) => b.date)), ...state.sessions.map((s) => s.date)])].sort();
+  const show = (a: Experience) => view === "all" || (view === "speakers" ? a.usedBy === "Speakers" : a.usedBy === "Sponsors");
+  const days = [...new Set([...state.experiences.flatMap((a) => a.schedule.map((b) => b.date)), ...state.sessions.map((s) => s.date)])].sort();
 
-  const firstSpeakerActivity = state.activities.find((a) => a.usedBy === "Speakers");
+  const firstSpeakerActivity = state.experiences.find((a) => a.usedBy === "Speakers");
   const blank: Draft = React.useMemo(
-    () => ({ title: "", activityId: firstSpeakerActivity?.id ?? "", date: firstSpeakerActivity?.schedule[0]?.date ?? ev.startDate, start: "10:00", end: "10:20", place: "", speakerIds: [] }),
+    () => ({ title: "", experienceId: firstSpeakerActivity?.id ?? "", date: firstSpeakerActivity?.schedule[0]?.date ?? ev.startDate, start: "10:00", end: "10:20", place: "", speakerIds: [] }),
     [ev.startDate, firstSpeakerActivity]
   );
   const editInitial = React.useMemo<Draft>(
     () =>
       editing
-        ? { title: editing.title, activityId: editing.activityId, date: editing.date, start: editing.start, end: editing.end, place: editing.place, speakerIds: editing.speakerIds, requiresPop: editing.requiresPop }
+        ? { title: editing.title, experienceId: editing.experienceId, date: editing.date, start: editing.start, end: editing.end, place: editing.place, speakerIds: editing.speakerIds, requiresPop: editing.requiresPop }
         : blank,
     [editing, blank]
   );
@@ -85,30 +85,41 @@ function Agenda() {
 
       <div className="space-y-10">
         {days.map((day) => {
-          const acts = state.activities
+          const acts = state.experiences
             .filter(show)
-            .filter((a) => a.schedule.some((b) => b.date === day) || state.sessions.some((s) => s.activityId === a.id && s.date === day));
+            .filter((a) => a.schedule.some((b) => b.date === day) || state.sessions.some((s) => s.experienceId === a.id && s.date === day));
           if (acts.length === 0) return null;
-          const startOf = (a: Activity) => a.schedule.filter((b) => b.date === day).map((b) => b.start).sort()[0] ?? "99:99";
-          const venues = [...new Set(acts.map((a) => a.venue))].sort((x, y) => {
-            const sx = acts.filter((a) => a.venue === x).map(startOf).sort()[0];
-            const sy = acts.filter((a) => a.venue === y).map(startOf).sort()[0];
+          const startOf = (a: Experience) => a.schedule.filter((b) => b.date === day).map((b) => b.start).sort()[0] ?? "99:99";
+          // Group by activity (DDN Booth, Convergence), earliest first.
+          const groups = [...new Set(acts.map((a) => a.activityId))].sort((x, y) => {
+            const sx = acts.filter((a) => a.activityId === x).map(startOf).sort()[0];
+            const sy = acts.filter((a) => a.activityId === y).map(startOf).sort()[0];
             return sx.localeCompare(sy);
           });
           return (
             <section key={day} className="space-y-5">
               <h2 className="border-brand border-l-4 pl-3 text-2xl font-bold">{formatDate(day, { weekday: "long", month: "long", day: "numeric" })}</h2>
-              {venues.map((venue) => (
-                <div key={venue} className="space-y-3">
-                  <h3 className="text-brand text-sm font-bold tracking-wide uppercase">{venue}</h3>
-                  {acts
-                    .filter((a) => a.venue === venue)
-                    .sort((a, b) => startOf(a).localeCompare(startOf(b)))
-                    .map((a) => (
-                      <ActivityCard key={a.id} a={a} day={day} onEditSession={setEditing} />
-                    ))}
-                </div>
-              ))}
+              {groups.map((gid) => {
+                const g = state.activities.find((x) => x.id === gid);
+                return (
+                  <div key={gid} className="space-y-3">
+                    <div>
+                      <h3 className="text-brand text-sm font-bold tracking-wide uppercase">{g?.name ?? "Other"}</h3>
+                      {g && (
+                        <p className="text-muted-foreground text-xs">
+                          {g.venueName} · {g.venueAddress}
+                        </p>
+                      )}
+                    </div>
+                    {acts
+                      .filter((a) => a.activityId === gid)
+                      .sort((a, b) => startOf(a).localeCompare(startOf(b)))
+                      .map((a) => (
+                        <ActivityCard key={a.id} a={a} day={day} onEditSession={setEditing} />
+                      ))}
+                  </div>
+                );
+              })}
             </section>
           );
         })}
@@ -128,7 +139,7 @@ function Agenda() {
   );
 }
 
-function ActivityCard({ a, day, onEditSession }: { a: Activity; day: string; onEditSession: (s: Session) => void }) {
+function ActivityCard({ a, day, onEditSession }: { a: Experience; day: string; onEditSession: (s: Session) => void }) {
   const { state } = useStore();
   const router = useRouter();
   const hours = a.schedule
@@ -136,8 +147,8 @@ function ActivityCard({ a, day, onEditSession }: { a: Activity; day: string; onE
     .map((b) => `${formatTime(b.start)} to ${formatTime(b.end)}${b.label ? ` (${b.label})` : ""}`)
     .join(", ");
   // Packages sold by the day only show on their day.
-  const sponsorships = state.sponsorships.filter((s) => s.activityId === a.id && (!s.date || s.date === day)).sort((x, y) => Number(!!y.priority) - Number(!!x.priority));
-  const sessions = state.sessions.filter((s) => s.activityId === a.id && s.date === day).sort((x, y) => x.start.localeCompare(y.start));
+  const sponsorships = state.sponsorships.filter((s) => s.experienceId === a.id && (!s.date || s.date === day)).sort((x, y) => Number(!!y.priority) - Number(!!x.priority));
+  const sessions = state.sessions.filter((s) => s.experienceId === a.id && s.date === day).sort((x, y) => x.start.localeCompare(y.start));
   const row = "hover:bg-muted/50 grid cursor-pointer items-center gap-x-4 gap-y-0.5 px-5 py-2.5 text-sm sm:grid-cols-[9rem_minmax(0,1.6fr)_minmax(0,1fr)_8rem]";
   // Links inside a row (a speaker's name) go to their own page, not the row's.
   const stop = (e: React.MouseEvent) => e.stopPropagation();
