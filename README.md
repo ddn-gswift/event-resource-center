@@ -21,6 +21,7 @@ Venue, then activity, then fixtures, then packages, then tasks.
 - **Activity.** Something that happens at a venue, on its own days and times: Booth theater runs Tue to Thu, 10am to 6pm. Activities are for sponsors, for speakers, or agenda only (Customer Workshop and CAB). An activity can't be deleted while sessions or sponsors are in it.
 - **Fixture.** A physical thing in a sponsor activity, with a quantity. "They supply" means the sponsor sends artwork (with our template), a video loop, or a screen setup (loop, own laptop or Mac mini). "We build" means DDN makes it, with an optional "Messaging and graphics" task first, then a proof.
 - **Package.** What's sold: what's included, which fixtures, and a due date for every task. Options cover versions of a package, like the demo zone half takeover on the left or the right. Packages can't oversell a fixture.
+- **Sample images** sit on each package: mockups or photos of what the sponsor gets. Sponsors see them with what's included. Uploads in this POC stay in the browser that added them.
 - **Tasks** come from the package. Every sponsor package adds brand files (once per sponsor) and, for sponsors tagged Requires POP, a POP request and proof of performance.
 
 ## Admin tabs

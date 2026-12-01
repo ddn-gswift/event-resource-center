@@ -2,7 +2,7 @@ import { addDays, today } from "./rules";
 import { sessionItems, sponsorPackageItems, sponsorshipItems } from "./generate";
 import type { Activity, AppState, Deliverable, DeliverableType, EventRecord, KitSlot, LogEntry, PackageItem, PackageTemplate, Participant, Session, Sponsorship, SubmissionContent } from "./types";
 
-export const STATE_VERSION = 13;
+export const STATE_VERSION = 14;
 
 const basePath = process.env.NEXT_PUBLIC_BASE_PATH || "";
 
@@ -186,9 +186,20 @@ export function buildSeed(): AppState {
       schedule: [{ date: addDays(S, 1), start: "19:00", end: "23:59" }],
       guidelines: [],
       fixtures: [
-        { id: "f_floor", name: "Floor branding", kind: "build", needsContent: false, quantity: 3, guidelines: ["Mirrors, coasters and the gobo, signed \"DDN After Dark, supported by\" your name."] },
+        ...[
+          ["f_floor1", "Floor 1, Lounge"],
+          ["f_floor2", "Floor 2, Deco Supper Club"],
+          ["f_floor3", "Floor 3, the Disco"],
+        ].map(([id, name]) => ({
+          id,
+          name,
+          kind: "build" as const,
+          needsContent: false,
+          quantity: 1,
+          guidelines: ["Mirrors, coasters, table tents and the gobo, signed \"DDN After Dark, supported by\" your name.", "We build it from your brand files and send a proof."],
+        })),
+        { id: "f_cocktail", name: "Signature cocktail", kind: "build", needsContent: true, quantity: 1, guidelines: ["A cocktail named for you, on every bar menu and the bar signage.", "Suggest a name, or leave it to us. Tell us any flavor or color to match your brand."] },
         { id: "f_photobooth", name: "Photo booth", kind: "build", needsContent: true, quantity: 1, guidelines: ["We brand the photo booth frame and the printed strips.", "Tell us any line you'd like on the strip."] },
-        { id: "f_tents", name: "Table tents", kind: "build", needsContent: false, quantity: 4, guidelines: ["Your logo on the table tents across one floor."] },
       ],
     }),
   ];
@@ -293,6 +304,7 @@ export function buildSeed(): AppState {
       id: "pk_demo_half",
       activityId: "a_demo",
       name: "Demo zone, half takeover",
+      samples: [{ id: "smp_demo", label: "Demo zone mockup", href: `${basePath}/resources/sample-demo-zone.png` }],
       particulars: ["One demo station, every show hour", "One demo zone screen", "Half of the demo zone wrap, in your artwork"],
       fixtureIds: [],
       optionLabel: "Side",
@@ -305,6 +317,7 @@ export function buildSeed(): AppState {
       id: "pk_column",
       activityId: "a_pints",
       name: "LED Column",
+      samples: [{ id: "smp_column", label: "LED Column mockup", href: `${basePath}/resources/sample-led-column.png` }],
       particulars: ["A loop built by DDN on the LED Column during Pints and Petabytes", "Your name on the Pints and Petabytes signage"],
       fixtureIds: ["f_column"],
     }),
@@ -322,12 +335,27 @@ export function buildSeed(): AppState {
       particulars: ["A partner table on the Partner Promenade, 1pm to 4:30pm", "A pull-up banner in Convergence colors, made by DDN", "Your logo on the Convergence partner wall and landing page"],
       fixtureIds: ["f_pullup"],
     }),
+    ...([
+      ["1", "Lounge", "60 seated"],
+      ["2", "Deco Supper Club", "50 to 60 seated"],
+      ["3", "the Disco", "75 to 90 standing"],
+    ] as const).map(([n, room, cap]) =>
+      SP({
+        id: `pk_floor${n}`,
+        activityId: "a_after",
+        name: `Floor ${n} sponsor`,
+        particulars: [`Floor ${n} at Celeste, ${room}, ${cap}`, "Signed \"DDN After Dark, supported by\" your name", "Your logo on the mirrors, coasters, table tents and gobo"],
+        fixtureIds: [`f_floor${n}`],
+        samples: [{ id: "smp_floor", label: "Floor branding mockup", href: `${basePath}/resources/sample-after-dark-floor.png` }],
+      })
+    ),
     SP({
-      id: "pk_floor",
+      id: "pk_cocktail",
       activityId: "a_after",
-      name: "Floor sponsor",
-      particulars: ["One floor at Celeste, signed \"DDN After Dark, supported by\" your name", "Your logo on the mirrors, coasters, gobo and table tents"],
-      fixtureIds: ["f_floor", "f_tents"],
+      name: "Signature cocktail",
+      particulars: ["A cocktail named for you on every floor's bar", "Your name on the bar menus and signage"],
+      fixtureIds: ["f_cocktail"],
+      samples: [{ id: "smp_cocktail", label: "Bar menu mockup", href: `${basePath}/resources/sample-signature-cocktail.png` }],
     }),
     SP({
       id: "pk_photobooth",
@@ -335,6 +363,7 @@ export function buildSeed(): AppState {
       name: "Photo booth sponsor",
       particulars: ["The branded photo booth on the rooftop", "Your line on every printed strip"],
       fixtureIds: ["f_photobooth"],
+      samples: [{ id: "smp_booth", label: "Photo strip mockup", href: `${basePath}/resources/sample-photo-booth.png` }],
     }),
   ];
 
@@ -345,7 +374,7 @@ export function buildSeed(): AppState {
     { id: "sh_contoso_col", eventId: ev.id, activityId: "a_pints", packageId: "pk_column", sponsor: "Contoso Systems", particulars: [], contactIds: ["sc_brandt"] },
     { id: "sh_vantage_cafe", eventId: ev.id, activityId: "a_cafe", packageId: "pk_cafe", sponsor: "Vantage Networks", particulars: [], contactIds: ["sc_ortiz"] },
     { id: "sh_northwind_booth", eventId: ev.id, activityId: "a_after", packageId: "pk_photobooth", sponsor: "Northwind Compute", particulars: [], contactIds: ["sc_haddad"], requiresPop: true },
-    { id: "sh_contoso_floor", eventId: ev.id, activityId: "a_after", packageId: "pk_floor", sponsor: "Contoso Systems", particulars: ["Floor 3, the Disco: 75 to 90 standing"], contactIds: ["sc_brandt"] },
+    { id: "sh_contoso_floor", eventId: ev.id, activityId: "a_after", packageId: "pk_floor3", sponsor: "Contoso Systems", particulars: [], contactIds: ["sc_brandt"] },
   ];
 
   // ---- Tasks, generated from the packages ----

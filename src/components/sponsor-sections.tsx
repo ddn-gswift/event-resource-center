@@ -4,6 +4,7 @@ import { LockIcon } from "lucide-react";
 import { itemsFor, useStore } from "@/lib/store";
 import { ItemRows } from "@/components/item-rows";
 import { Included } from "@/components/included";
+import { Samples } from "@/components/samples";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -90,6 +91,7 @@ export function SponsorSections({
             </CardHeader>
             <CardContent className="space-y-4">
               <Included items={[...(pk?.particulars ?? []), ...sh.particulars]} />
+              <Samples items={pk?.samples} />
               <div>
                 <TaskHeading audience={audience} />
                 <ItemRows items={items} />

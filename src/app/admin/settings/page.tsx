@@ -18,6 +18,7 @@ import { Label } from "@/components/ui/label";
 import { PackageEditor } from "@/components/package-editor";
 import { ActivityEditor } from "@/components/activity-editor";
 import { Included } from "@/components/included";
+import { Samples } from "@/components/samples";
 import type { Activity, PackageTemplate, Role } from "@/lib/types";
 
 function Directory() {
@@ -212,6 +213,7 @@ function Packages() {
                     )}
                   </div>
                   <Included items={pk.particulars} />
+                  <Samples items={pk.samples} title="Sample images" />
                   {kind === "sponsor" && (
                     <p className="text-sm">
                       <span className="text-muted-foreground">Fixtures: </span>

@@ -11,7 +11,8 @@ import { Textarea } from "@/components/ui/textarea";
 import { NativeSelect } from "@/components/ui/native-select";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { daysBetween } from "@/lib/rules";
-import type { PackageItem, PackageOption, PackageTemplate } from "@/lib/types";
+import type { PackageItem, PackageOption, PackageTemplate, SampleImage } from "@/lib/types";
+import { SamplesEditor } from "@/components/samples";
 
 const uid = (p: string) => `${p}_${Math.random().toString(36).slice(2, 8)}`;
 
@@ -49,6 +50,7 @@ function PackageForm({ initial, kind, activityId: startActivity, onDone }: { ini
   const [fixtureIds, setFixtureIds] = React.useState<string[]>(initial?.fixtureIds ?? []);
   const [optionLabel, setOptionLabel] = React.useState(initial?.optionLabel ?? "Side");
   const [options, setOptions] = React.useState<PackageOption[]>(initial?.options ?? []);
+  const [samples, setSamples] = React.useState<SampleImage[]>(initial?.samples ?? []);
   const [items, setItems] = React.useState<PackageItem[]>(initial?.items ?? (kind === "speaker" ? SPEAKER_ITEMS : []));
   const activity = state.activities.find((a) => a.id === activityId);
 
@@ -77,6 +79,7 @@ function PackageForm({ initial, kind, activityId: startActivity, onDone }: { ini
           name: name.trim(),
           particulars: particulars.split("\n").map((s) => s.trim()).filter(Boolean),
           fixtureIds,
+          samples: samples.length ? samples : undefined,
           options: options.length ? options.filter((o) => o.name.trim()) : undefined,
           optionLabel: options.length ? optionLabel : undefined,
           items: taskList.map((i) => ({ ...i, guidelines: i.guidelines?.map((g) => g.trim()).filter(Boolean) })),
@@ -114,6 +117,8 @@ function PackageForm({ initial, kind, activityId: startActivity, onDone }: { ini
         <Label htmlFor="pk-inc">What&apos;s included</Label>
         <Textarea id="pk-inc" rows={4} value={particulars} onChange={(e) => setParticulars(e.target.value)} placeholder="One per line. This is what they see first." />
       </div>
+
+      {kind === "sponsor" && <SamplesEditor value={samples} onChange={setSamples} />}
 
       {kind === "sponsor" && activity && (
         <fieldset className="space-y-2">

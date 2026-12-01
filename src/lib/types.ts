@@ -153,8 +153,16 @@ export interface PackageOption {
   fixtureIds: string[];
 }
 
+/** A mockup or photo of what the sponsor gets. Seeded ones have an href; uploaded ones live in IndexedDB under their id. */
+export interface SampleImage {
+  id: string;
+  label: string;
+  href?: string;
+}
+
 export interface PackageTemplate {
   id: string;
+  samples?: SampleImage[];
   kind: "sponsor" | "speaker";
   activityId: string;
   name: string;
