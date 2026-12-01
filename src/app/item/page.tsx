@@ -1,10 +1,11 @@
 "use client";
+import { LiaisonContact } from "@/components/liaison";
 
 import * as React from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { AlertCircleIcon, CheckCircle2Icon, DownloadIcon, FileIcon, LockIcon, SendIcon } from "lucide-react";
-import { deliverablesFor, ownerLabel, personName, useStore } from "@/lib/store";
+import { ClockIcon, AlertCircleIcon, CheckCircle2Icon, DownloadIcon, FileIcon, LockIcon, SendIcon } from "lucide-react";
+import { sponsorLiaison, speakerLiaison, deliverablesFor, ownerLabel, personName, useStore } from "@/lib/store";
 import { RequireRole } from "@/components/app-shell";
 import { DueText, StatusBadge } from "@/components/status";
 import { FileList } from "@/components/file-list";
@@ -18,7 +19,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { NativeSelect } from "@/components/ui/native-select";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
-import {
+import { isOverdue,
   checkFile,
   checkLink,
   demoChoice,
@@ -559,7 +560,9 @@ function ItemView() {
 
   // Participants can submit until the item locks; admins can always remove a bad file.
   const canSubmit = !isAdmin && !locked;
-  const canDelete = (s: Submission) => isAdmin || (s.by === me.id && !locked && !isDone(d) && !s.isProof);
+  // Once a task is done nobody deletes from it. Participants also can't once it's locked or past due.
+  const canDelete = (s: Submission) => !isDone(d) && (isAdmin || (s.by === me.id && !locked && !isOverdue(d) && !s.isProof));
+  const liaison = d.ownerType === "sponsorship" ? sponsorLiaison(state, state.sponsorships.find((x) => x.id === d.ownerId)?.sponsor ?? "") : speakerLiaison(state, me);
   const submit: Accept = (c, f) => {
     store.submit(d.id, c, undefined, undefined, f);
     setJustSent(c.kind === "form" ? "Saved." : "Got it. We'll review it and let you know.");
@@ -657,7 +660,20 @@ function ItemView() {
                 <Alert>
                   <LockIcon />
                   <AlertTitle>Uploads are locked</AlertTitle>
-                  <AlertDescription>The due date has passed. Contact your DDN owner to reopen this item.</AlertDescription>
+                  <AlertDescription>
+                    <p>The due date has passed. Contact your DDN liaison to reopen this item.</p>
+                    {liaison && <LiaisonContact person={liaison} label="Your DDN liaison" />}
+                  </AlertDescription>
+                </Alert>
+              )}
+              {!isAdmin && !locked && isOverdue(d) && (
+                <Alert>
+                  <ClockIcon />
+                  <AlertTitle>This is past due</AlertTitle>
+                  <AlertDescription>
+                    <p>Upload as soon as you can. If you need more time, contact your DDN liaison.</p>
+                    {liaison && <LiaisonContact person={liaison} label="Your DDN liaison" />}
+                  </AlertDescription>
                 </Alert>
               )}
 

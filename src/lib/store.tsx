@@ -42,7 +42,7 @@ interface Store {
 
   addSession: (s: Omit<Session, "id" | "eventId">) => void;
   updateSession: (id: string, patch: Partial<Session>) => void;
-  addSponsorship: (input: { sponsor: string; packageId: string; contactIds: string[]; extra?: string; requiresPop?: boolean; option?: string; liaisonId?: string }) => { error?: string };
+  addSponsorship: (input: { sponsor: string; packageId: string; contactIds: string[]; extra?: string; requiresPop?: boolean; option?: string; liaisonId?: string; date?: string }) => { error?: string };
   removeSponsorship: (id: string) => void;
   setRequiresPop: (sponsor: string, on: boolean) => void;
 
@@ -259,17 +259,19 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         return logEntry({ ...s, sessions: s.sessions.map((x) => (x.id === id ? { ...x, ...patch } : x)) }, `Changed session "${before?.title}"`, undefined, changes);
       });
     },
-    addSponsorship({ sponsor, packageId, contactIds, extra, requiresPop, option, liaisonId }) {
-      const clash = inventoryConflicts(state, packageId, option);
+    addSponsorship({ sponsor, packageId, contactIds, extra, requiresPop, option, liaisonId, date }) {
+      const pkg = state.packages.find((p) => p.id === packageId);
+      if (pkg?.perDay && !date) return { error: "Pick the day." };
+      const clash = inventoryConflicts(state, packageId, option, undefined, date);
       if (clash.length) return { error: `Already sold: ${clash.map((f) => f.name).join(", ")}.` };
       update((s) => {
         const pk = s.packages.find((p) => p.id === packageId)!;
         // A sponsor's POP tag covers all its packages, so a new package follows the existing one.
         const existing = s.sponsorships.find((x) => x.sponsor === sponsor);
         const pop = existing ? !!existing.requiresPop : !!requiresPop;
-        const sh: Sponsorship = { id: uid("sh"), eventId: s.events[0].id, activityId: pk.activityId, packageId, sponsor, option, particulars: extra ? [extra] : [], contactIds, requiresPop: pop, liaisonId: existing ? existing.liaisonId : liaisonId };
+        const sh: Sponsorship = { id: uid("sh"), eventId: s.events[0].id, activityId: pk.activityId, packageId, sponsor, option, date: pk.perDay ? date : undefined, particulars: extra ? [extra] : [], contactIds, requiresPop: pop, liaisonId: existing ? existing.liaisonId : liaisonId };
         const items = sponsorshipItems({ ...s, sponsorships: [...s.sponsorships, sh] }, sh, () => uid("d"));
-        return logEntry({ ...s, sponsorships: [...s.sponsorships, sh], deliverables: [...s.deliverables, ...items] }, `Added ${sponsor}: ${pk.name}${option ? ` (${option})` : ""}`);
+        return logEntry({ ...s, sponsorships: [...s.sponsorships, sh], deliverables: [...s.deliverables, ...items] }, `Added ${sponsor}: ${pk.name}${option ? ` (${option})` : ""}${date && pk.perDay ? `, ${date}` : ""}`);
       });
       return {};
     },
@@ -507,7 +509,13 @@ export function ownerLabel(state: AppState, d: Deliverable): { who: string; what
   if (d.sponsorLevel) return { who: sh?.sponsor ?? "", what: d.label, activity: "All packages" };
   const act = state.activities.find((a) => a.id === sh?.activityId);
   const pk = state.packages.find((p) => p.id === sh?.packageId);
-  return { who: sh?.sponsor ?? "", what: pk?.name ?? "", activity: act?.name ?? "" };
+  return { who: sh?.sponsor ?? "", what: sponsorshipName(pk?.name ?? "", sh), activity: act?.name ?? "" };
+}
+
+/** "Demo Zone Half Takeover, Left, Tue Dec 29" */
+export function sponsorshipName(packageName: string, sh?: { option?: string; date?: string }) {
+  const day = sh?.date ? new Date(`${sh.date}T12:00:00`).toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" }) : "";
+  return [packageName, sh?.option, day].filter(Boolean).join(", ");
 }
 
 /** A speaker's DDN liaison: whoever is set, or the admin who owns their speaker group. */

@@ -1,7 +1,7 @@
 "use client";
 
 import { LockIcon } from "lucide-react";
-import { sponsorLiaison, itemsFor, useStore } from "@/lib/store";
+import { sponsorshipName, sponsorLiaison, itemsFor, useStore } from "@/lib/store";
 import { ItemRows } from "@/components/item-rows";
 import { PackageOverview } from "@/components/included";
 import { LiaisonContact, LiaisonPicker } from "@/components/liaison";
@@ -65,9 +65,9 @@ export function SponsorSections({
           )}
         </CardContent>
         <CardContent className="space-y-2">
-          <p className="font-semibold">Brand files</p>
+          <h3 className="text-lg font-semibold">Brand files</h3>
           <p className="text-muted-foreground text-sm">Your logos and brand guidelines. We use them for every package below, so send them once.</p>
-          <ItemRows items={brandFiles} />
+          <ItemRows items={brandFiles} actionable={audience === "sponsor"} />
         </CardContent>
       </Card>
 
@@ -82,8 +82,7 @@ export function SponsorSections({
               <div className="flex flex-wrap items-start justify-between gap-2">
                 <div>
                   <CardTitle className="text-xl">
-                    {pk?.name ?? act.name}
-                    {sh.option ? `, ${sh.option}` : ""}
+                    {sponsorshipName(pk?.name ?? act.name, sh)}
                   </CardTitle>
                   <CardDescription className="mt-1">
                     {act.name} · {act.place}
@@ -109,7 +108,7 @@ export function SponsorSections({
               <PackageOverview particulars={[...(pk?.particulars ?? []), ...sh.particulars]} samples={pk?.samples} />
               <div>
                 <TaskHeading audience={audience} />
-                <ItemRows items={items} />
+                <ItemRows items={items} actionable={audience === "sponsor"} />
               </div>
             </CardContent>
           </Card>

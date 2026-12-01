@@ -12,7 +12,7 @@ import type { AppState, Session } from "@/lib/types";
 
 export function toCSV(state: AppState) {
   const esc = (v: string) => (/[",\n]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v);
-  const header = ["Date", "Start", "End", "Location", "Place", "Session", "Speakers", "Companies", "Presentation status", "Presentation file or link", "Presentation submitted"];
+  const header = ["Date", "Start", "End", "Activity", "Place", "Session", "Speakers", "Companies", "Presentation status", "Presentation file or link", "Presentation submitted"];
   const rows = [...state.sessions]
     .sort((a, b) => (a.date + a.start).localeCompare(b.date + b.start))
     .map((s) => {
@@ -117,13 +117,17 @@ function SessionForm({ initial, onSave, sessionId }: { initial: Draft; onSave: (
           <div className="space-y-1.5">
             <Label htmlFor="activity">Activity</Label>
             <NativeSelect id="activity" value={draft.activityId} onChange={(e) => set("activityId", e.target.value)}>
-              {state.activities
-                .filter((a) => a.usedBy === "Speakers")
-                .map((a) => (
-                  <option key={a.id} value={a.id}>
-                    {a.name}
-                  </option>
-                ))}
+              {[...new Set(state.activities.filter((a) => a.usedBy === "Speakers").map((a) => a.venue))].map((venue) => (
+                <optgroup key={venue} label={venue}>
+                  {state.activities
+                    .filter((a) => a.usedBy === "Speakers" && a.venue === venue)
+                    .map((a) => (
+                      <option key={a.id} value={a.id}>
+                        {a.name}
+                      </option>
+                    ))}
+                </optgroup>
+              ))}
             </NativeSelect>
           </div>
           <div className="grid grid-cols-3 gap-2">

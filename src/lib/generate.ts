@@ -82,21 +82,29 @@ export function allPackageFixtures(pk: PackageTemplate) {
 }
 
 /** Fixtures that would be oversold if this package (and option) were added. */
-export function inventoryConflicts(state: Pick<AppState, "activities" | "packages" | "sponsorships">, packageId: string, option?: string, ignoreSponsorshipId?: string) {
+/** Two sponsorships compete for fixtures unless both are by-the-day on different days. */
+function sameTime(a?: string, b?: string) {
+  return !a || !b || a === b;
+}
+
+/**
+ * Fixtures this package would use that are already gone: sold out, or their whole or part is sold.
+ * For a package sold by the day, only sponsorships on that day count.
+ */
+export function inventoryConflicts(state: Pick<AppState, "activities" | "packages" | "sponsorships">, packageId: string, option?: string, ignoreSponsorshipId?: string, date?: string) {
   const pk = state.packages.find((p) => p.id === packageId);
   const act = state.activities.find((a) => a.id === pk?.activityId);
   if (!pk || !act) return [];
   const used = new Map<string, number>();
   for (const sh of state.sponsorships) {
-    if (sh.id === ignoreSponsorshipId) continue;
+    if (sh.id === ignoreSponsorshipId || !sameTime(sh.date, date)) continue;
     const other = state.packages.find((p) => p.id === sh.packageId);
     for (const f of sponsorshipFixtures(other, sh.option)) used.set(f, (used.get(f) ?? 0) + 1);
   }
-  // Fixtures sharing a space (the full wrap and its halves) can't both be sold.
-  const shares = (f: Fixture) => [...(f.blocks ?? []), ...act.fixtures.filter((g) => g.blocks?.includes(f.id)).map((g) => g.id)];
+  const busy = (id?: string) => !!id && (used.get(id) ?? 0) > 0;
   return sponsorshipFixtures(pk, option)
     .map((fid) => act.fixtures.find((f) => f.id === fid))
-    .filter((f): f is Fixture => !!f && ((used.get(f.id) ?? 0) >= f.quantity || shares(f).some((g) => (used.get(g) ?? 0) > 0)));
+    .filter((f): f is Fixture => !!f && ((used.get(f.id) ?? 0) >= f.quantity || busy(f.partOf) || act.fixtures.some((g) => g.partOf === f.id && busy(g.id))));
 }
 
 function make(ctx: Ctx, id: string, owner: { type: Deliverable["ownerType"]; id: string }, it: PackageItem, reviewerId?: string, participantId?: string): Deliverable {

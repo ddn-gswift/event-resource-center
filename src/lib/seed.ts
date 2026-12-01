@@ -2,7 +2,7 @@ import { addDays, today } from "./rules";
 import { sessionItems, sponsorPackageItems, sponsorshipItems } from "./generate";
 import type { Activity, AppState, Deliverable, DeliverableType, EventRecord, KitSlot, LogEntry, PackageItem, PackageTemplate, Participant, Session, Sponsorship, SubmissionContent } from "./types";
 
-export const STATE_VERSION = 17;
+export const STATE_VERSION = 18;
 
 const basePath = process.env.NEXT_PUBLIC_BASE_PATH || "";
 
@@ -96,6 +96,7 @@ export function buildSeed(): AppState {
         {
           id: "f_wrap_left",
           name: "Left Wrap",
+          partOf: "f_wrap_full",
           kind: "supply",
           supplies: "artwork",
           quantity: 1,
@@ -106,6 +107,7 @@ export function buildSeed(): AppState {
         {
           id: "f_wrap_right",
           name: "Right Wrap",
+          partOf: "f_wrap_full",
           kind: "supply",
           supplies: "artwork",
           quantity: 1,
@@ -119,7 +121,6 @@ export function buildSeed(): AppState {
           kind: "supply",
           supplies: "artwork",
           quantity: 1,
-          blocks: ["f_wrap_left", "f_wrap_right"],
           formats: ["pdf", "ai", "eps"],
           guidelines: ["The full back wall is one continuous print across both stations. Use the full wall template, not the halves.", "Print-ready PDF, AI or EPS, with fonts outlined."],
           templates: [tpl("Full Back Wall template, 20 x 8 ft (PDF)", "demo-zone-wrap-full-template.pdf")],
@@ -310,15 +311,18 @@ export function buildSeed(): AppState {
       id: "pk_demo_full",
       activityId: "a_demo",
       name: "Demo Zone Full Takeover",
-      particulars: ["Both demo stations, every show hour", "Both demo zone screens", "The full back wall, one continuous print in your artwork"],
+      samples: [{ id: "smp_demo-zone-full", href: `${basePath}/resources/sample-demo-zone-full.png` }, { id: "smp_demo-station", href: `${basePath}/resources/sample-demo-station.png` }],
+      perDay: true,
+      particulars: ["Both demo stations, all day", "Both demo zone screens", "The full back wall, one continuous print in your artwork"],
       fixtureIds: ["f_tv_left", "f_tv_right", "f_wrap_full"],
     }),
     SP({
       id: "pk_demo_half",
       activityId: "a_demo",
       name: "Demo Zone Half Takeover",
-      samples: [{ id: "smp_demo", caption: "Half takeover, left side", href: `${basePath}/resources/sample-demo-zone.png` }],
-      particulars: ["One demo station, every show hour", "One demo zone screen", "Half of the demo zone wrap, in your artwork"],
+      perDay: true,
+      samples: [{ id: "smp_demo-zone", href: `${basePath}/resources/sample-demo-zone.png` }, { id: "smp_demo-zone-full", href: `${basePath}/resources/sample-demo-zone-full.png` }, { id: "smp_demo-station", href: `${basePath}/resources/sample-demo-station.png` }],
+      particulars: ["One demo station, all day", "One demo zone screen", "Half of the demo zone wrap, in your artwork"],
       fixtureIds: [],
       optionLabel: "Side",
       options: [
@@ -330,7 +334,7 @@ export function buildSeed(): AppState {
       id: "pk_column",
       activityId: "a_pints",
       name: "LED Column",
-      samples: [{ id: "smp_column", caption: "LED Column during Pints and Petabytes", href: `${basePath}/resources/sample-led-column.png` }],
+      samples: [{ id: "smp_led-column", href: `${basePath}/resources/sample-led-column.png` }, { id: "smp_led-column-2", href: `${basePath}/resources/sample-led-column-2.png` }],
       particulars: ["A loop built by DDN on the LED Column during Pints and Petabytes", "Your name on the Pints and Petabytes signage"],
       fixtureIds: ["f_column"],
     }),
@@ -338,13 +342,16 @@ export function buildSeed(): AppState {
       id: "pk_cafe",
       activityId: "a_cafe",
       name: "Compute Cafe Sponsor",
-      particulars: ["Your loop on the 3 Compute Cafe TVs, every show hour", "Your name on the coffee menu"],
+      samples: [{ id: "smp_compute-cafe", href: `${basePath}/resources/sample-compute-cafe.png` }, { id: "smp_compute-cafe-menu", href: `${basePath}/resources/sample-compute-cafe-menu.png` }],
+      perDay: true,
+      particulars: ["Your loop on the 3 Compute Cafe TVs, all day", "Your name on the coffee menu"],
       fixtureIds: ["f_cafe_tvs"],
     }),
     SP({
       id: "pk_promenade",
       activityId: "a_promenade",
       name: "Partner Table",
+      samples: [{ id: "smp_pull-up", href: `${basePath}/resources/sample-pull-up.png` }, { id: "smp_partner-table", href: `${basePath}/resources/sample-partner-table.png` }],
       particulars: ["A partner table on the Partner Promenade, 1pm to 4:30pm", "A pull-up banner in Convergence colors, made by DDN", "Your logo on the Convergence partner wall and landing page"],
       fixtureIds: ["f_pullup"],
     }),
@@ -359,7 +366,7 @@ export function buildSeed(): AppState {
         name: `Floor ${n} Sponsor`,
         particulars: [`Floor ${n} at Celeste, ${room}, ${cap}`, "Signed \"DDN After Dark, supported by\" your name", "Your logo on the mirrors, coasters, table tents and gobo"],
         fixtureIds: [`f_floor${n}`],
-        samples: [{ id: "smp_floor", caption: "Floor branding: mirrors, gobo and table tents", href: `${basePath}/resources/sample-after-dark-floor.png` }],
+        samples: [{ id: "smp_after-dark-floor", href: `${basePath}/resources/sample-after-dark-floor.png` }, { id: "smp_after-dark-coasters", href: `${basePath}/resources/sample-after-dark-coasters.png` }],
       })
     ),
     SP({
@@ -368,7 +375,7 @@ export function buildSeed(): AppState {
       name: "Signature Cocktail",
       particulars: ["A cocktail named for you on every floor's bar", "Your name on the bar menus and signage"],
       fixtureIds: ["f_cocktail"],
-      samples: [{ id: "smp_cocktail", caption: "Bar menu with the signature cocktail", href: `${basePath}/resources/sample-signature-cocktail.png` }],
+      samples: [{ id: "smp_signature-cocktail", href: `${basePath}/resources/sample-signature-cocktail.png` }, { id: "smp_signature-cocktail-2", href: `${basePath}/resources/sample-signature-cocktail-2.png` }],
     }),
     SP({
       id: "pk_photobooth",
@@ -376,16 +383,17 @@ export function buildSeed(): AppState {
       name: "Photo Booth Sponsor",
       particulars: ["The branded photo booth on the rooftop", "Your line on every printed strip"],
       fixtureIds: ["f_photobooth"],
-      samples: [{ id: "smp_booth", caption: "Printed photo strip", href: `${basePath}/resources/sample-photo-booth.png` }],
+      samples: [{ id: "smp_photo-booth", href: `${basePath}/resources/sample-photo-booth.png` }, { id: "smp_photo-booth-2", href: `${basePath}/resources/sample-photo-booth-2.png` }],
     }),
   ];
 
   const sponsorships: Sponsorship[] = [
-    { id: "sh_stratus_demo", eventId: ev.id, activityId: "a_demo", packageId: "pk_demo_half", option: "Left", sponsor: "Stratus Cloud", particulars: [], contactIds: ["sc_ng", "sc_carter"], onSiteContact: "Taylor Quinn, DDN events", requiresPop: true },
+    { id: "sh_stratus_demo", eventId: ev.id, activityId: "a_demo", packageId: "pk_demo_half", option: "Left", date: addDays(S, 1), sponsor: "Stratus Cloud", particulars: [], contactIds: ["sc_ng", "sc_carter"], onSiteContact: "Taylor Quinn, DDN events", requiresPop: true },
     { id: "sh_stratus_prom", eventId: ev.id, activityId: "a_promenade", packageId: "pk_promenade", sponsor: "Stratus Cloud", particulars: [], contactIds: ["sc_ng"], onSiteContact: "Taylor Quinn, DDN events", requiresPop: true },
     { id: "sh_vector_prom", eventId: ev.id, activityId: "a_promenade", packageId: "pk_promenade", sponsor: "Vector Compute", liaisonId: "p_admin_partner", particulars: ["Two Convergence screens for Vector Compute content"], contactIds: ["sc_chen"], onSiteContact: "Taylor Quinn, DDN events", requiresPop: true },
     { id: "sh_contoso_col", eventId: ev.id, activityId: "a_pints", packageId: "pk_column", sponsor: "Contoso Systems", particulars: [], contactIds: ["sc_brandt"] },
-    { id: "sh_vantage_cafe", eventId: ev.id, activityId: "a_cafe", packageId: "pk_cafe", sponsor: "Vantage Networks", particulars: [], contactIds: ["sc_ortiz"] },
+    { id: "sh_vantage_cafe", eventId: ev.id, activityId: "a_cafe", packageId: "pk_cafe", date: addDays(S, 1), sponsor: "Vantage Networks", particulars: [], contactIds: ["sc_ortiz"] },
+    { id: "sh_northwind_demo", eventId: ev.id, activityId: "a_demo", packageId: "pk_demo_full", date: addDays(S, 2), sponsor: "Northwind Compute", particulars: [], contactIds: ["sc_haddad"], requiresPop: true },
     { id: "sh_northwind_booth", eventId: ev.id, activityId: "a_after", packageId: "pk_photobooth", sponsor: "Northwind Compute", particulars: [], contactIds: ["sc_haddad"], requiresPop: true },
     { id: "sh_contoso_floor", eventId: ev.id, activityId: "a_after", packageId: "pk_floor3", sponsor: "Contoso Systems", particulars: [], contactIds: ["sc_brandt"] },
   ];

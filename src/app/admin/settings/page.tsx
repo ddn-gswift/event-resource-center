@@ -213,7 +213,8 @@ function Packages() {
                       <h3 className="text-lg font-semibold">{pk.name}</h3>
                       <p className="text-sm">
                         <span className="font-semibold">{kind === "sponsor" ? `Sold to ${users}${sold.length ? ":" : ""}` : `${users} session${users === 1 ? "" : "s"}`}</span>
-                        {kind === "sponsor" && sold.length > 0 && ` ${sold.map((s) => s.sponsor + (s.option ? ` (${s.option})` : "")).join(", ")}`}
+                        {kind === "sponsor" && sold.length > 0 && ` ${sold.map((s) => `${s.sponsor} (${[s.option, s.date && formatDate(s.date, { weekday: "short" })].filter(Boolean).join(", ") || "event"})`).join(", ")}`}
+                        {pk.perDay && <span className="text-muted-foreground"> · Sold by the day</span>}
                       </p>
                     </div>
                     {can && (
@@ -312,8 +313,15 @@ function Fixtures() {
     f.kind === "build"
       ? `We build${f.needsContent ? ", needs messaging and graphics" : ""}`
       : `They supply ${f.supplies === "screen" ? "a screen setup" : f.supplies === "loop" ? "a video loop" : "print artwork"}`;
-  const sold = (a: Activity, f: Fixture) =>
-    state.sponsorships.filter((sh) => sh.activityId === a.id && sponsorshipFixtures(state.packages.find((p) => p.id === sh.packageId), sh.option).includes(f.id)).length;
+  // "1 of 1 sold", or for by-the-day packages, how many of the activity's days are taken.
+  const sold = (a: Activity, f: Fixture) => {
+    const uses = state.sponsorships.filter((sh) => sh.activityId === a.id && sponsorshipFixtures(state.packages.find((p) => p.id === sh.packageId), sh.option).includes(f.id));
+    const byDay = state.packages.some((p) => p.perDay && p.activityId === a.id && [...p.fixtureIds, ...(p.options ?? []).flatMap((o) => o.fixtureIds)].includes(f.id));
+    if (!byDay) return `${uses.length} of ${f.quantity} sold`;
+    const days = a.schedule.map((b) => b.date);
+    const taken = days.filter((d) => uses.filter((u) => u.date === d).length >= f.quantity).length;
+    return `${taken} of ${days.length} days sold`;
+  };
   return (
     <div className="space-y-8">
       {acts.map((a) => (
@@ -332,13 +340,14 @@ function Fixtures() {
           {a.fixtures.length === 0 && <p className="text-muted-foreground text-sm">No fixtures yet.</p>}
           <div className="grid gap-3 md:grid-cols-2">
             {a.fixtures.map((f) => {
-              const shares = [...(f.blocks ?? []), ...a.fixtures.filter((g) => g.blocks?.includes(f.id)).map((g) => g.id)].map((id) => a.fixtures.find((g) => g.id === id)?.name).filter(Boolean);
+              const whole = a.fixtures.find((g) => g.id === f.partOf);
+              const parts = a.fixtures.filter((g) => g.partOf === f.id);
               return (
                 <Card key={f.id} className={cn("gap-1 px-5 py-4", can && "hover:bg-muted/30 cursor-pointer")} onClick={() => can && setEditing({ f, activityId: a.id })}>
                   <div className="flex items-start justify-between gap-2">
                     <h3 className="font-semibold">{f.name}</h3>
                     <span className="text-muted-foreground text-xs whitespace-nowrap">
-                      {sold(a, f)} of {f.quantity} sold
+                      {sold(a, f)}
                     </span>
                   </div>
                   <p className="text-muted-foreground text-sm">{describe(f)}</p>
@@ -348,10 +357,16 @@ function Fixtures() {
                       {f.proofParts.join(", ")}
                     </p>
                   ) : null}
-                  {shares.length ? (
+                  {whole ? (
                     <p className="text-sm">
-                      <span className="font-semibold">Shares space with: </span>
-                      {shares.join(", ")}
+                      <span className="font-semibold">Part of: </span>
+                      {whole.name}
+                    </p>
+                  ) : null}
+                  {parts.length ? (
+                    <p className="text-sm">
+                      <span className="font-semibold">Made up of: </span>
+                      {parts.map((g) => g.name).join(", ")}
                     </p>
                   ) : null}
                   {f.templates?.length ? (

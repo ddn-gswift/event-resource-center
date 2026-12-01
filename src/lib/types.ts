@@ -80,8 +80,8 @@ export interface Fixture {
   needsContent?: boolean;
   /** How many sponsors it can be sold to (12 Promenade tables, 1 LED Column). */
   quantity: number;
-  /** Other fixtures that use the same space. Selling one makes the others unavailable (the full demo zone wrap vs the left and right halves). */
-  blocks?: string[];
+  /** A part of a larger fixture, like the Left Wrap as half of the Full Back Wall. Selling the whole makes its parts unavailable, and selling a part makes the whole unavailable. */
+  partOf?: string;
   /** For build fixtures with several pieces (mirrors, coasters, gobo): one proof each, approved on its own. */
   proofParts?: string[];
   formats?: string[];
@@ -172,6 +172,8 @@ export interface SampleImage {
 }
 
 export interface PackageTemplate {
+  /** Sold one day at a time (demo zone, Compute Cafe). Otherwise sold once for the whole event. */
+  perDay?: boolean;
   id: string;
   samples?: SampleImage[];
   kind: "sponsor" | "speaker";
@@ -188,6 +190,8 @@ export interface PackageTemplate {
 }
 
 export interface Sponsorship {
+  /** For packages sold by the day: the day bought (YYYY-MM-DD). */
+  date?: string;
   /** The DDN liaison for this sponsor. The same on all their packages. */
   liaisonId?: string;
   id: string;

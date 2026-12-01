@@ -7,10 +7,10 @@ import type { Activity, SampleImage } from "@/lib/types";
 import { ImageCarousel } from "@/components/samples";
 
 /** What the sponsor or speaker gets. Sits above the tasks so it reads first. */
-export function Included({ items, title = "What's included", columns = 2 }: { items: string[]; title?: string; columns?: 1 | 2 }) {
+export function Included({ items, title = "What's included", columns = 2, bare = false }: { items: string[]; title?: string; columns?: 1 | 2; bare?: boolean }) {
   if (items.length === 0) return null;
   return (
-    <div className="bg-sand/60 h-full rounded-lg border p-4">
+    <div className={bare ? "h-full" : "bg-sand/60 h-full rounded-lg border p-4"}>
       <h3 className="mb-3 text-sm font-semibold tracking-wide uppercase">{title}</h3>
       <ul className={columns === 2 ? "grid gap-x-6 gap-y-2 sm:grid-cols-2" : "grid gap-y-2"}>
         {items.map((it) => (
@@ -24,13 +24,15 @@ export function Included({ items, title = "What's included", columns = 2 }: { it
   );
 }
 
-/** What's included on the left, images with arrows on the right. Images take the full width on a phone. */
+/** One box: what's included on the left, images with arrows on the right. On a phone the images sit below. */
 export function PackageOverview({ particulars, samples }: { particulars: string[]; samples?: SampleImage[] }) {
   if (!samples?.length) return <Included items={particulars} />;
   return (
-    <div className="grid gap-4 md:grid-cols-2">
-      <Included items={particulars} columns={1} />
-      <div className="rounded-lg border p-3">
+    <div className="bg-sand/60 grid overflow-hidden rounded-lg border md:grid-cols-2">
+      <div className="p-4">
+        <Included items={particulars} columns={1} bare />
+      </div>
+      <div className="border-t p-4 md:border-t-0 md:border-l">
         <ImageCarousel items={samples} />
       </div>
     </div>

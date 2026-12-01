@@ -50,6 +50,7 @@ function PackageForm({ initial, kind, activityId: startActivity, onDone }: { ini
   const [fixtureIds, setFixtureIds] = React.useState<string[]>(initial?.fixtureIds ?? []);
   const [optionLabel, setOptionLabel] = React.useState(initial?.optionLabel ?? "Side");
   const [options, setOptions] = React.useState<PackageOption[]>(initial?.options ?? []);
+  const [perDay, setPerDay] = React.useState(!!initial?.perDay);
   const [samples, setSamples] = React.useState<SampleImage[]>(initial?.samples ?? []);
   const [items, setItems] = React.useState<PackageItem[]>(initial?.items ?? (kind === "speaker" ? SPEAKER_ITEMS : []));
   const activity = state.activities.find((a) => a.id === activityId);
@@ -80,6 +81,7 @@ function PackageForm({ initial, kind, activityId: startActivity, onDone }: { ini
           particulars: particulars.split("\n").map((s) => s.trim()).filter(Boolean),
           fixtureIds,
           samples: samples.length ? samples : undefined,
+          perDay: kind === "sponsor" && perDay ? true : undefined,
           options: options.length ? options.filter((o) => o.name.trim()) : undefined,
           optionLabel: options.length ? optionLabel : undefined,
           items: taskList.map((i) => ({ ...i, guidelines: i.guidelines?.map((g) => g.trim()).filter(Boolean) })),
@@ -118,6 +120,15 @@ function PackageForm({ initial, kind, activityId: startActivity, onDone }: { ini
         <Textarea id="pk-inc" rows={4} value={particulars} onChange={(e) => setParticulars(e.target.value)} placeholder="One per line. This is what they see first." />
       </div>
 
+      {kind === "sponsor" && (
+        <label className="flex items-start gap-2 text-sm">
+          <input type="checkbox" className="mt-1" checked={perDay} onChange={(e) => setPerDay(e.target.checked)} />
+          <span>
+            <span className="font-medium">Sold by the day</span>
+            <span className="text-muted-foreground block text-xs">Each day of the activity is a separate sale, like a demo zone takeover. Leave off for things sold once for the event, like an After Dark floor.</span>
+          </span>
+        </label>
+      )}
       {kind === "sponsor" && <SamplesEditor value={samples} onChange={setSamples} />}
 
       {kind === "sponsor" && activity && (

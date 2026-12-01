@@ -83,7 +83,7 @@ function Board() {
       <div className="mb-4 grid gap-2 sm:grid-cols-4">
         <Input placeholder="Search person, sponsor, session" value={q} onChange={(e) => setQ(e.target.value)} />
         <NativeSelect value={activity} onChange={(e) => setActivity(e.target.value)} aria-label="Activity">
-          <option value="all">All locations</option>
+          <option value="all">All activities</option>
           {state.activities.map((a) => (
             <option key={a.id} value={a.id}>
               {a.name}
@@ -133,7 +133,7 @@ function Board() {
               <TableHead className="pl-4">Due</TableHead>
               <TableHead>Item</TableHead>
               <TableHead>Who</TableHead>
-              <TableHead>Location</TableHead>
+              <TableHead>Activity</TableHead>
               <TableHead>Status</TableHead>
               <TableHead>Next move</TableHead>
               <TableHead className="pr-4">Reviewer</TableHead>

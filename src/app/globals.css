@@ -65,12 +65,50 @@
   --sand: #ece9e5;
 }
 
+.dark {
+  --background: #12161f;
+  --foreground: #ece9e5;
+  --card: #1a202b;
+  --card-foreground: #ece9e5;
+  --popover: #1a202b;
+  --popover-foreground: #ece9e5;
+  --primary: #7594b2;
+  --primary-foreground: #0f1420;
+  --secondary: #253041;
+  --secondary-foreground: #e4e9f0;
+  --muted: #222a37;
+  --muted-foreground: #a9a39d;
+  --accent: #253041;
+  --accent-foreground: #e4e9f0;
+  --destructive: #f97066;
+  --border: #2c3545;
+  --input: #3a4456;
+  --ring: #7594b2;
+  --brand: #bacad9;
+  --brand-deep: #0b0f17;
+  --sand: #232a36;
+  color-scheme: dark;
+}
+
+/* Status colors written as fixed Tailwind shades get darker equivalents in dark mode. */
+.dark .bg-emerald-50 { background-color: #10291f; }
+.dark .border-emerald-200 { border-color: #1f5a41; }
+.dark .text-emerald-700, .dark .text-emerald-600 { color: #6ee7b7; }
+.dark .bg-blue-50 { background-color: #14223a; }
+.dark .border-blue-200 { border-color: #2b4a78; }
+.dark .text-blue-700 { color: #9ec5fe; }
+.dark .bg-amber-50 { background-color: #2d2212; }
+.dark .border-amber-200, .dark .border-amber-300, .dark .border-amber-400 { border-color: #7a5a1e; }
+.dark .text-amber-800, .dark .text-amber-900 { color: #fcd34d; }
+
 @layer base {
   * {
     @apply border-border outline-ring/50;
   }
   body {
     @apply bg-background text-foreground font-sans antialiased;
+    /* Manrope reads thin at 400 on screen. Body copy one weight up. */
+    font-weight: 500;
   }
   h1, h2, h3 {
     @apply tracking-tight;

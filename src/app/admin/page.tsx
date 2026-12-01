@@ -60,7 +60,7 @@ function Agenda() {
         description={`Times in ${tzAbbrev(ev.timeZone, ev.startDate)}`}
         actions={
           <>
-            <Button variant="outline" onClick={() => setAddingSponsor(true)}>
+            <Button onClick={() => setAddingSponsor(true)}>
               <PlusIcon /> Add sponsorship
             </Button>
             <Button onClick={() => setAddingSession(true)}>
@@ -135,7 +135,8 @@ function ActivityCard({ a, day, onEditSession }: { a: Activity; day: string; onE
     .filter((b) => b.date === day)
     .map((b) => `${formatTime(b.start)} to ${formatTime(b.end)}${b.label ? ` (${b.label})` : ""}`)
     .join(", ");
-  const sponsorships = state.sponsorships.filter((s) => s.activityId === a.id);
+  // Packages sold by the day only show on their day.
+  const sponsorships = state.sponsorships.filter((s) => s.activityId === a.id && (!s.date || s.date === day));
   const sessions = state.sessions.filter((s) => s.activityId === a.id && s.date === day).sort((x, y) => x.start.localeCompare(y.start));
   const row = "hover:bg-muted/50 grid cursor-pointer items-center gap-x-4 gap-y-0.5 px-5 py-2.5 text-sm sm:grid-cols-[9rem_minmax(0,1.6fr)_minmax(0,1fr)_8rem]";
   // Links inside a row (a speaker's name) go to their own page, not the row's.

@@ -77,6 +77,7 @@ export function SessionSection({
       <div>
         <h3 className="mb-2 text-sm font-semibold tracking-wide uppercase">{audience === "speaker" ? "Your tasks" : "Tasks"}</h3>
         <ItemRows
+          actionable={audience === "speaker"}
           items={tasks}
           sublabel={(d) => (multi && d.participantId ? state.participants.find((p) => p.id === d.participantId)?.name : undefined)}
         />
