@@ -32,9 +32,10 @@ function AddForm({ sponsorName, onDone }: { sponsorName: string; onDone: () => v
   const sponsorActivities = state.activities.filter((a) => a.usedBy === "Sponsors");
   const packages = state.packages.filter((p) => p.kind === "sponsor");
   const [sponsor, setSponsor] = React.useState(sponsorName);
-  const [packageId, setPackageId] = React.useState(packages[0]?.id ?? "");
+  // Open on the first package that still has room.
+  const [packageId, setPackageId] = React.useState((packages.find((p) => (p.options?.length ? p.options.some((o) => inventoryConflicts(state, p.id, o.name).length === 0) : inventoryConflicts(state, p.id).length === 0)) ?? packages[0])?.id ?? "");
   const pk = packages.find((p) => p.id === packageId);
-  const [option, setOption] = React.useState<string | undefined>(pk?.options?.[0]?.name);
+  const [option, setOption] = React.useState<string | undefined>((pk?.options?.find((o) => inventoryConflicts(state, pk.id, o.name).length === 0) ?? pk?.options?.[0])?.name);
   const existing = state.sponsorships.find((s) => s.sponsor.toLowerCase() === sponsor.trim().toLowerCase());
   const [contactIds, setContactIds] = React.useState<string[]>(existing?.contactIds ?? []);
   const [extra, setExtra] = React.useState("");
@@ -120,7 +121,7 @@ function AddForm({ sponsorName, onDone }: { sponsorName: string; onDone: () => v
       {clash.length > 0 && <p className="text-destructive text-sm">Already sold: {clash.map((f) => f.name).join(", ")}.</p>}
       <fieldset className="space-y-1.5">
         <legend className="text-sm font-medium">Contacts</legend>
-        <div className="grid max-h-36 grid-cols-2 gap-1 overflow-y-auto rounded-md border p-2">
+        <div className="grid max-h-44 gap-1 sm:grid-cols-2 overflow-y-auto rounded-md border p-2">
           {contacts.map((p) => (
             <label key={p.id} className="flex items-center gap-2 text-sm">
               <input type="checkbox" checked={contactIds.includes(p.id)} onChange={(e) => setContactIds(e.target.checked ? [...contactIds, p.id] : contactIds.filter((x) => x !== p.id))} />
@@ -134,7 +135,7 @@ function AddForm({ sponsorName, onDone }: { sponsorName: string; onDone: () => v
       </fieldset>
       <div className="space-y-1.5">
         <Label htmlFor="extra">Anything specific to this sponsor (optional)</Label>
-        <Textarea id="extra" value={extra} onChange={(e) => setExtra(e.target.value)} placeholder="For example: Floor 2, Deco Supper Club." />
+        <Textarea id="extra" value={extra} onChange={(e) => setExtra(e.target.value)} placeholder="For example: two extra screens in their contract." />
       </div>
       {existing ? (
         <p className="text-muted-foreground text-xs">
@@ -149,7 +150,7 @@ function AddForm({ sponsorName, onDone }: { sponsorName: string; onDone: () => v
       {error && <p className="text-destructive text-sm">{error}</p>}
       <DialogFooter>
         <Button type="submit" disabled={!sponsor.trim() || contactIds.length === 0 || clash.length > 0}>
-          Add package
+          Add sponsorship
         </Button>
       </DialogFooter>
     </form>

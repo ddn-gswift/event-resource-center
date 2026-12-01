@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ownerLabel, personName, useStore } from "@/lib/store";
 import { PageHeader, RequireRole } from "@/components/app-shell";
@@ -106,7 +107,26 @@ function Board() {
           ))}
         </NativeSelect>
       </div>
-      <Card className="py-0">
+      {/* On a phone: one card row per task, the whole row opens it. */}
+      <ul className="divide-y rounded-xl border sm:hidden">
+        {filtered.map(({ d, o }) => (
+          <li key={d.id}>
+            <Link href={`/item/?id=${d.id}`} className="active:bg-muted/50 block space-y-1 px-4 py-3">
+              <div className="flex items-start justify-between gap-2">
+                <span className="font-medium">{d.label}</span>
+                <StatusBadge d={d} />
+              </div>
+              <p className="text-sm">
+                {o.who}
+                <span className="text-muted-foreground"> · {o.what}</span>
+              </p>
+              <DueText d={d} className="text-xs" />
+            </Link>
+          </li>
+        ))}
+        {filtered.length === 0 && <li className="text-muted-foreground py-8 text-center text-sm">Nothing matches these filters.</li>}
+      </ul>
+      <Card className="hidden py-0 sm:flex">
         <Table>
           <TableHeader>
             <TableRow>

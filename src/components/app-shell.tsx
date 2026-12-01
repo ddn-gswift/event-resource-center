@@ -23,11 +23,11 @@ function ViewSwitcher() {
     { label: "Sponsor contacts", role: "sponsor_contact" },
   ];
   return (
-    <label className="flex items-center gap-2 rounded-md border border-dashed border-amber-400 bg-amber-50 px-2 py-1 text-xs text-amber-900">
+    <label className="flex min-w-0 items-center gap-2 rounded-md border border-dashed border-amber-400 bg-amber-50 px-2 py-1 text-xs text-amber-900">
       <span className="font-medium whitespace-nowrap">View as</span>
       <select
         aria-label="View as"
-        className="max-w-56 bg-transparent text-xs outline-none"
+        className="max-w-36 min-w-0 bg-transparent text-xs outline-none sm:max-w-56"
         value={me?.id}
         onChange={(e) => {
           const p = state.participants.find((x) => x.id === e.target.value)!;
@@ -99,11 +99,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               })}
             </nav>
           )}
-          <div className="ml-auto flex items-center gap-3">
+          <div className="ml-auto flex min-w-0 flex-wrap items-center justify-end gap-3">
             {canSwitch && <ViewSwitcher />}
             {me && (
               <>
-                <span className="text-right text-sm leading-tight">
+                <span className="hidden text-right text-sm leading-tight sm:block">
                   {me.name}
                   <span className="text-muted-foreground block text-xs">{me.role === "admin" ? "Admin" : me.company}</span>
                 </span>
