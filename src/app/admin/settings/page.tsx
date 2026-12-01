@@ -20,10 +20,10 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { PackageEditor } from "@/components/package-editor";
 import { ActivityEditor } from "@/components/activity-editor";
-import { FixtureEditor } from "@/components/fixture-editor";
-import { sponsorshipFixtures } from "@/lib/generate";
+import { openSpaces } from "@/lib/generate";
+import { sponsorshipName } from "@/lib/store";
 import { PackageOverview } from "@/components/included";
-import type { Fixture, Participant, Activity, PackageTemplate, Role } from "@/lib/types";
+import type { Participant, Activity, PackageTemplate, Role } from "@/lib/types";
 
 function Directory() {
   const store = useStore();
@@ -205,7 +205,9 @@ function Packages() {
             {pks.map((pk) => {
               const sold = state.sponsorships.filter((s) => s.packageId === pk.id);
               const users = kind === "sponsor" ? sold.length : state.sessions.filter((s) => s.activityId === a.id).length;
-              const fx = (ids: string[]) => ids.map((id) => a.fixtures.find((f) => f.id === id)?.name).filter(Boolean).join(", ");
+              const spaceNames = (pk.spaceIds ?? []).map((id) => a.spaces.find((x) => x.id === id)?.name).filter(Boolean).join(", ");
+              const days = a.schedule.map((b) => b.date);
+              const openDays = pk.perDay ? days.filter((d) => openSpaces(state, pk.id, d).open).length : 0;
               return (
                 <Card key={pk.id} className={cn("gap-3 px-6", can && "hover:bg-muted/30 cursor-pointer")} onClick={() => can && setEditing({ kind, pk })}>
                   <div className="flex items-start justify-between gap-2">
@@ -213,8 +215,7 @@ function Packages() {
                       <h3 className="text-lg font-semibold">{pk.name}</h3>
                       <p className="text-sm">
                         <span className="font-semibold">{kind === "sponsor" ? `Sold to ${users}${sold.length ? ":" : ""}` : `${users} session${users === 1 ? "" : "s"}`}</span>
-                        {kind === "sponsor" && sold.length > 0 && ` ${sold.map((s) => `${s.sponsor} (${[s.option, s.date && formatDate(s.date, { weekday: "short" })].filter(Boolean).join(", ") || "event"})`).join(", ")}`}
-                        {pk.perDay && <span className="text-muted-foreground"> · Sold by the day</span>}
+                        {kind === "sponsor" && sold.length > 0 && ` ${sold.map((x) => `${x.sponsor} (${sponsorshipName(state, "", x) || "event"})`).join("; ")}`}
                       </p>
                     </div>
                     {can && (
@@ -226,8 +227,10 @@ function Packages() {
                   <PackageOverview particulars={pk.particulars} samples={pk.samples} />
                   {kind === "sponsor" && (
                     <p className="text-sm">
-                      <span className="font-semibold">Fixtures: </span>
-                      {[fx(pk.fixtureIds), ...(pk.options ?? []).map((o) => `${pk.optionLabel ?? "Option"} ${o.name}: ${fx(o.fixtureIds)}`)].filter(Boolean).join("; ")}
+                      <span className="font-semibold">Sold: </span>
+                      {pk.perDay ? `By the day, ${openDays} of ${days.length} days still open` : "Once for the event"}
+                      <span className="font-semibold"> · Takes: </span>
+                      {pk.takes === "all" ? "every space" : pk.takes === "pick" ? `one of ${spaceNames || "no spaces yet"}` : "no space"}
                     </p>
                   )}
                   <ul className="text-sm">
@@ -290,8 +293,8 @@ function Activities() {
                 </p>
                 {a.usedBy === "Sponsors" && (
                   <p className="text-sm">
-                    <span className="font-semibold">Fixtures: </span>
-                    {a.fixtures.length ? a.fixtures.map((f) => f.name).join(", ") : "None yet"}
+                    <span className="font-semibold">Spaces: </span>
+                    {a.spaces.length ? a.spaces.map((x) => (x.count > 1 ? `${x.name} (${x.count})` : x.name)).join(", ") : "None yet"}
                   </p>
                 )}
               </Card>
@@ -299,89 +302,6 @@ function Activities() {
         </section>
       ))}
       {editing && <ActivityEditor key={editing.a?.id ?? "new"} initial={editing.a} onClose={() => setEditing(null)} />}
-    </div>
-  );
-}
-
-/** Fixtures by sponsor activity: what can be sold there, and how many. */
-function Fixtures() {
-  const { state, me } = useStore();
-  const can = isSuperAdmin(me);
-  const [editing, setEditing] = React.useState<{ f?: Fixture; activityId?: string } | null>(null);
-  const acts = state.activities.filter((a) => a.usedBy === "Sponsors");
-  const describe = (f: Fixture) =>
-    f.kind === "build"
-      ? `We build${f.needsContent ? ", needs messaging and graphics" : ""}`
-      : `They supply ${f.supplies === "screen" ? "a screen setup" : f.supplies === "loop" ? "a video loop" : "print artwork"}`;
-  // "1 of 1 sold", or for by-the-day packages, how many of the activity's days are taken.
-  const sold = (a: Activity, f: Fixture) => {
-    const uses = state.sponsorships.filter((sh) => sh.activityId === a.id && sponsorshipFixtures(state.packages.find((p) => p.id === sh.packageId), sh.option).includes(f.id));
-    const byDay = state.packages.some((p) => p.perDay && p.activityId === a.id && [...p.fixtureIds, ...(p.options ?? []).flatMap((o) => o.fixtureIds)].includes(f.id));
-    if (!byDay) return `${uses.length} of ${f.quantity} sold`;
-    const days = a.schedule.map((b) => b.date);
-    const taken = days.filter((d) => uses.filter((u) => u.date === d).length >= f.quantity).length;
-    return `${taken} of ${days.length} days sold`;
-  };
-  return (
-    <div className="space-y-8">
-      {acts.map((a) => (
-        <section key={a.id} className="space-y-3">
-          <div className="flex items-end justify-between gap-2 border-b pb-2">
-            <div>
-              <h2 className="text-xl font-semibold">{a.name}</h2>
-              <p className="text-muted-foreground text-sm">{a.venue}</p>
-            </div>
-            {can && (
-              <Button variant="outline" size="sm" onClick={() => setEditing({ activityId: a.id })}>
-                <PlusIcon /> Add fixture
-              </Button>
-            )}
-          </div>
-          {a.fixtures.length === 0 && <p className="text-muted-foreground text-sm">No fixtures yet.</p>}
-          <div className="grid gap-3 md:grid-cols-2">
-            {a.fixtures.map((f) => {
-              const whole = a.fixtures.find((g) => g.id === f.partOf);
-              const parts = a.fixtures.filter((g) => g.partOf === f.id);
-              return (
-                <Card key={f.id} className={cn("gap-1 px-5 py-4", can && "hover:bg-muted/30 cursor-pointer")} onClick={() => can && setEditing({ f, activityId: a.id })}>
-                  <div className="flex items-start justify-between gap-2">
-                    <h3 className="font-semibold">{f.name}</h3>
-                    <span className="text-muted-foreground text-xs whitespace-nowrap">
-                      {sold(a, f)}
-                    </span>
-                  </div>
-                  <p className="text-muted-foreground text-sm">{describe(f)}</p>
-                  {f.proofParts?.length ? (
-                    <p className="text-sm">
-                      <span className="font-semibold">Proofs: </span>
-                      {f.proofParts.join(", ")}
-                    </p>
-                  ) : null}
-                  {whole ? (
-                    <p className="text-sm">
-                      <span className="font-semibold">Part of: </span>
-                      {whole.name}
-                    </p>
-                  ) : null}
-                  {parts.length ? (
-                    <p className="text-sm">
-                      <span className="font-semibold">Made up of: </span>
-                      {parts.map((g) => g.name).join(", ")}
-                    </p>
-                  ) : null}
-                  {f.templates?.length ? (
-                    <p className="text-sm">
-                      <span className="font-semibold">Template: </span>
-                      {f.templates[0].label}
-                    </p>
-                  ) : null}
-                </Card>
-              );
-            })}
-          </div>
-        </section>
-      ))}
-      {editing && <FixtureEditor key={editing.f?.id ?? "new"} initial={editing.f} activityId={editing.activityId} onClose={() => setEditing(null)} />}
     </div>
   );
 }
@@ -468,7 +388,6 @@ function Settings() {
         <TabsList>
           <TabsTrigger value="event">Event</TabsTrigger>
           <TabsTrigger value="activities">Activities</TabsTrigger>
-          <TabsTrigger value="fixtures">Fixtures</TabsTrigger>
           <TabsTrigger value="packages">Packages</TabsTrigger>
           <TabsTrigger value="directory">People</TabsTrigger>
           <TabsTrigger value="log">Activity log</TabsTrigger>
@@ -478,9 +397,6 @@ function Settings() {
         </TabsContent>
         <TabsContent value="activities" className="pt-3">
           <Activities />
-        </TabsContent>
-        <TabsContent value="fixtures" className="pt-3">
-          <Fixtures />
         </TabsContent>
         <TabsContent value="packages" className="pt-3">
           <Packages />

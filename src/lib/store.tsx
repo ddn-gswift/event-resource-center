@@ -4,7 +4,7 @@ import * as React from "react";
 import { buildSeed, STATE_VERSION } from "./seed";
 import { rollUpReviews, reviewPieces, REVIEW_LABEL, rollUpParts, canEditPackage, isSuperAdmin, KIT_SLOTS, today } from "./rules";
 import { clearFiles, deleteFile, putFile } from "./files";
-import { inventoryConflicts, itemsAddedByPackage, sessionItems, sponsorshipItems } from "./generate";
+import { itemsAddedByPackage, openSpaces, sessionItems, sponsorshipItems } from "./generate";
 import type { UploadReview, PartStatus, Activity, AppState, Deliverable, EventRecord, KitSlot, PackageTemplate, Participant, Session, Sponsorship, Status, SubmissionContent } from "./types";
 
 // Mock backend. Everything lives in this browser's localStorage. Each action
@@ -42,7 +42,8 @@ interface Store {
 
   addSession: (s: Omit<Session, "id" | "eventId">) => void;
   updateSession: (id: string, patch: Partial<Session>) => void;
-  addSponsorship: (input: { sponsor: string; packageId: string; contactIds: string[]; extra?: string; requiresPop?: boolean; option?: string; liaisonId?: string; date?: string }) => { error?: string };
+  addSponsorship: (input: { sponsor: string; packageId: string; contactIds: string[]; extra?: string; requiresPop?: boolean; spaceId?: string; liaisonId?: string; date?: string; priority?: boolean }) => { error?: string };
+  setPriority: (sponsorshipId: string, on: boolean) => void;
   removeSponsorship: (id: string) => void;
   setRequiresPop: (sponsor: string, on: boolean) => void;
 
@@ -261,19 +262,20 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         return logEntry({ ...s, sessions: s.sessions.map((x) => (x.id === id ? { ...x, ...patch } : x)) }, `Changed session "${before?.title}"`, undefined, changes);
       });
     },
-    addSponsorship({ sponsor, packageId, contactIds, extra, requiresPop, option, liaisonId, date }) {
+    addSponsorship({ sponsor, packageId, contactIds, extra, requiresPop, spaceId, liaisonId, date, priority }) {
       const pkg = state.packages.find((p) => p.id === packageId);
       if (pkg?.perDay && !date) return { error: "Pick the day." };
-      const clash = inventoryConflicts(state, packageId, option, undefined, date);
-      if (clash.length) return { error: `Already sold: ${clash.map((f) => f.name).join(", ")}.` };
+      const avail = openSpaces(state, packageId, pkg?.perDay ? date : undefined);
+      if (!avail.open) return { error: pkg?.perDay ? "That's sold out for that day." : "That's sold out." };
+      if (pkg?.takes === "pick" && !avail.spaces.some((x) => x.id === spaceId)) return { error: "Pick an open space." };
       update((s) => {
         const pk = s.packages.find((p) => p.id === packageId)!;
         // A sponsor's POP tag covers all its packages, so a new package follows the existing one.
         const existing = s.sponsorships.find((x) => x.sponsor === sponsor);
         const pop = existing ? !!existing.requiresPop : !!requiresPop;
-        const sh: Sponsorship = { id: uid("sh"), eventId: s.events[0].id, activityId: pk.activityId, packageId, sponsor, option, date: pk.perDay ? date : undefined, particulars: extra ? [extra] : [], contactIds, requiresPop: pop, liaisonId: existing ? existing.liaisonId : liaisonId };
+        const sh: Sponsorship = { id: uid("sh"), eventId: s.events[0].id, activityId: pk.activityId, packageId, sponsor, spaceId: pk.takes === "pick" ? spaceId : undefined, priority: priority || undefined, date: pk.perDay ? date : undefined, particulars: extra ? [extra] : [], contactIds, requiresPop: pop, liaisonId: existing ? existing.liaisonId : liaisonId };
         const items = sponsorshipItems({ ...s, sponsorships: [...s.sponsorships, sh] }, sh, () => uid("d"));
-        return logEntry({ ...s, sponsorships: [...s.sponsorships, sh], deliverables: [...s.deliverables, ...items] }, `Added ${sponsor}: ${pk.name}${option ? ` (${option})` : ""}${date && pk.perDay ? `, ${date}` : ""}`);
+        return logEntry({ ...s, sponsorships: [...s.sponsorships, sh], deliverables: [...s.deliverables, ...items] }, `Added ${sponsor}: ${sponsorshipName(s, pk.name, { spaceId, packageId, date: pk.perDay ? date : undefined })}`);
       });
       return {};
     },
@@ -335,18 +337,16 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       if (!isSuperAdmin(me)) return;
       update((s) => {
         const exists = s.activities.some((a) => a.id === activity.id);
-        // A fixture's pieces reach proof tasks already made from it.
-        const partsFor = (fixtureId?: string) => {
-          const f = activity.fixtures.find((x) => x.id === fixtureId);
-          return f?.proofParts?.length ? f.proofParts : undefined;
-        };
-        const touched = (fixtureId?: string) => activity.fixtures.some((x) => x.id === fixtureId);
-        const deliverables = s.deliverables.map((d) => (d.type === "proof" && touched(d.fixtureId) ? { ...d, parts: partsFor(d.fixtureId) } : d));
-        const packages = s.packages.map((p) => (p.activityId === activity.id ? { ...p, items: p.items.map((it) => (it.type === "proof" ? { ...it, parts: partsFor(it.fixtureId) } : it)) } : p));
         return logEntry(
-          { ...s, deliverables, packages, activities: exists ? s.activities.map((a) => (a.id === activity.id ? activity : a)) : [...s.activities, activity] },
+          { ...s, activities: exists ? s.activities.map((a) => (a.id === activity.id ? activity : a)) : [...s.activities, activity] },
           `${exists ? "Changed" : "Added"} activity "${activity.name}"`
         );
+      });
+    },
+    setPriority(id, on) {
+      update((s) => {
+        const sh = s.sponsorships.find((x) => x.id === id);
+        return logEntry({ ...s, sponsorships: s.sponsorships.map((x) => (x.id === id ? { ...x, priority: on || undefined } : x)) }, `${sh?.sponsor}: priority placement ${on ? "on" : "off"}`);
       });
     },
     deleteActivity(id) {
@@ -518,13 +518,18 @@ export function ownerLabel(state: AppState, d: Deliverable): { who: string; what
   if (d.sponsorLevel) return { who: sh?.sponsor ?? "", what: d.label, activity: "All packages" };
   const act = state.activities.find((a) => a.id === sh?.activityId);
   const pk = state.packages.find((p) => p.id === sh?.packageId);
-  return { who: sh?.sponsor ?? "", what: sponsorshipName(pk?.name ?? "", sh), activity: act?.name ?? "" };
+  return { who: sh?.sponsor ?? "", what: sponsorshipName(state, pk?.name ?? "", sh), activity: act?.name ?? "" };
 }
 
-/** "Demo Zone Half Takeover, Left, Tue Dec 29" */
-export function sponsorshipName(packageName: string, sh?: { option?: string; date?: string }) {
+/** "Demo Zone Half Takeover, Left Station, Tue, Dec 29" */
+export function sponsorshipName(state: Pick<AppState, "activities" | "packages">, packageName: string, sh?: { spaceId?: string; date?: string; packageId?: string }) {
+  const pk = sh?.packageId ? state.packages.find((p) => p.id === sh.packageId) : undefined;
+  // Only name the space when the package had a choice of spaces.
+  const choice = !pk || (pk.spaceIds?.length ?? 0) > 1;
+  const space = sh?.spaceId && choice ? state.activities.flatMap((a) => a.spaces).find((x) => x.id === sh.spaceId) : undefined;
   const day = sh?.date ? new Date(`${sh.date}T12:00:00`).toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" }) : "";
-  return [packageName, sh?.option, day].filter(Boolean).join(", ");
+  // A pooled space ("Tables") adds nothing to the name; a named one ("Floor 3") does.
+  return [packageName, space && space.count === 1 ? space.name : "", day].filter(Boolean).join(", ");
 }
 
 /** A speaker's DDN liaison: whoever is set, or the admin who owns their speaker group. */

@@ -69,25 +69,15 @@ export interface ScheduleBlock {
 }
 
 /** Something physical at an activity that a sponsor brands or plays content on. */
-export interface Fixture {
+/**
+ * Something at an activity that can only be sold so many times at once: a named spot (Left station, Floor 2)
+ * or a pool (Partner tables, 12).
+ */
+export interface Space {
   id: string;
   name: string;
-  /** "supply": the sponsor sends the file or brings the kit. "build": DDN makes it, the sponsor approves a proof. */
-  kind: "supply" | "build";
-  /** For supply fixtures: what they send. */
-  supplies?: "artwork" | "loop" | "screen";
-  /** For build fixtures: ask for messaging and graphics before we build. */
-  needsContent?: boolean;
-  /** How many sponsors it can be sold to (12 Promenade tables, 1 LED Column). */
-  quantity: number;
-  /** A part of a larger fixture, like the Left Wrap as half of the Full Back Wall. Selling the whole makes its parts unavailable, and selling a part makes the whole unavailable. */
-  partOf?: string;
-  /** For build fixtures with several pieces (mirrors, coasters, gobo): one proof each, approved on its own. */
-  proofParts?: string[];
-  formats?: string[];
-  guidelines?: string[];
-  /** Template downloads for the sponsor, like the wrap artwork template. */
-  templates?: { label: string; href: string }[];
+  /** How many can be sold at once. 1 for a named spot. */
+  count: number;
 }
 
 export interface Activity {
@@ -101,7 +91,8 @@ export interface Activity {
   /** Who it's for. "Other" is on the agenda only (the CAB, the gala). */
   usedBy: "Speakers" | "Sponsors" | "Other";
   schedule: ScheduleBlock[];
-  fixtures: Fixture[];
+  /** Sponsor activities: what can be sold and how many at once. */
+  spaces: Space[];
   /** Speaker activities: guidelines in a popup, with downloads. */
   guidelines: string[];
   resources?: { label: string; href: string; kind: "pdf" | "pptx" | "png" }[];
@@ -145,7 +136,6 @@ export interface PackageItem {
   type: DeliverableType;
   label: string;
   dueDate: string;
-  fixtureId?: string;
   formats?: string[];
   /** Speaker packages: owed by each speaker or once per session. */
   per?: "speaker" | "session";
@@ -154,14 +144,10 @@ export interface PackageItem {
   slots?: KitSlot[];
   guidelines?: string[];
   templates?: { label: string; href: string }[];
+  /** A different template for sponsors on a given space (Floor 2's own artwork template). Keyed by space id. */
+  spaceTemplates?: Record<string, { label: string; href: string }[]>;
   /** Only created when the sponsor or session requires POP. */
   pop?: boolean;
-}
-
-/** A choice made when the sponsor is added, like which side of the demo zone. */
-export interface PackageOption {
-  name: string;
-  fixtureIds: string[];
 }
 
 /** A mockup or photo of what the sponsor gets. Seeded ones have an href; uploaded ones live in IndexedDB under their id. */
@@ -181,11 +167,13 @@ export interface PackageTemplate {
   name: string;
   /** What's included. */
   particulars: string[];
-  /** Fixtures every sponsor on this package gets. */
-  fixtureIds: string[];
-  /** Pick one of these when adding the sponsor (Left or Right). */
-  options?: PackageOption[];
-  optionLabel?: string;
+  /**
+   * What it uses at the activity. "pick": one of spaceIds, chosen when the sponsor is added.
+   * "all": every space at the activity (a full takeover). "none": no limit.
+   */
+  takes?: "pick" | "all" | "none";
+  spaceIds?: string[];
+  /** The sponsor's tasks. Brand files and POP are included on every sponsor package. */
   items: PackageItem[];
 }
 
@@ -199,8 +187,10 @@ export interface Sponsorship {
   activityId: string;
   packageId: string;
   sponsor: string;
-  /** The option picked, like "Left". */
-  option?: string;
+  /** The space they have, like the Left station or Floor 3. */
+  spaceId?: string;
+  /** Gets first pick, like choosing their partner table first. */
+  priority?: boolean;
   particulars: string[];
   contactIds: string[];
   onSiteContact?: string;
@@ -270,7 +260,6 @@ export interface Deliverable {
   dueDate: string;
   /** The package task it came from. */
   itemKey?: string;
-  fixtureId?: string;
   /** Set when an admin moves this one task's date. Package date changes then leave it alone. */
   dueOverridden?: boolean;
   status: Status;

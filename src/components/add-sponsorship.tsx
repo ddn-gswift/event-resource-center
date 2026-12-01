@@ -3,7 +3,7 @@
 import * as React from "react";
 import { PlusIcon } from "lucide-react";
 import { useStore } from "@/lib/store";
-import { inventoryConflicts } from "@/lib/generate";
+import { openSpaces } from "@/lib/generate";
 import { formatDate } from "@/lib/rules";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -45,21 +45,35 @@ function AddForm({ sponsorName, onDone }: { sponsorName: string; onDone: () => v
   const existing = state.sponsorships.find((s) => s.sponsor === sponsor);
 
   const daysOf = (pk?: PackageTemplate) => (pk?.perDay ? (state.activities.find((a) => a.id === pk.activityId)?.schedule.map((b) => b.date) ?? []) : []);
-  const free = (pk: PackageTemplate, option?: string, date?: string) => inventoryConflicts(state, pk.id, option, undefined, date).length === 0;
+  const avail = (pk: PackageTemplate, date?: string) => openSpaces(state, pk.id, pk.perDay ? date : undefined);
   const firstOpen = (pk: PackageTemplate) => {
     const days = daysOf(pk);
     for (const d of days.length ? days : [undefined]) {
-      const opts = pk.options?.length ? pk.options.map((o) => o.name) : [undefined];
-      for (const o of opts) if (free(pk, o, d)) return { date: d, option: o, open: true };
+      const a = avail(pk, d);
+      if (a.open) return { date: d, spaceId: a.spaces[0]?.id, open: true };
     }
-    return { date: days[0], option: pk.options?.[0]?.name, open: false };
+    return { date: days[0], spaceId: undefined, open: false };
   };
 
   const startPk = packages.find((p) => firstOpen(p).open) ?? packages[0];
   const [packageId, setPackageId] = React.useState(startPk?.id ?? "");
   const pk = packages.find((p) => p.id === packageId);
   const [date, setDate] = React.useState<string | undefined>(startPk ? firstOpen(startPk).date : undefined);
-  const [option, setOption] = React.useState<string | undefined>(startPk ? firstOpen(startPk).option : undefined);
+  const [spaceId, setSpaceId] = React.useState<string | undefined>(startPk ? firstOpen(startPk).spaceId : undefined);
+  const [priority, setPriority] = React.useState(false);
+  const act = state.activities.find((a) => a.id === pk?.activityId);
+  const now = pk ? avail(pk, date) : { open: false, spaces: [] };
+  const pickSpaces = pk?.takes === "pick" ? (act?.spaces ?? []).filter((x) => pk.spaceIds?.includes(x.id)) : [];
+  const used = pk && act ? spaceUseFor(act.id) : new Map<string, number>();
+  function spaceUseFor(activityId: string) {
+    const m = new Map<string, number>();
+    for (const sh of state.sponsorships) {
+      if (sh.activityId !== activityId || !sh.spaceId) continue;
+      if (pk?.perDay && sh.date && date && sh.date !== date) continue;
+      m.set(sh.spaceId, (m.get(sh.spaceId) ?? 0) + 1);
+    }
+    return m;
+  }
 
   const contacts = state.participants.filter((p) => p.role === "sponsor_contact" && !!sponsor && p.company.toLowerCase() === sponsor.toLowerCase());
   const [contactIds, setContactIds] = React.useState<string[]>(() => state.sponsorships.find((x) => x.sponsor === sponsorName)?.contactIds ?? []);
@@ -70,14 +84,13 @@ function AddForm({ sponsorName, onDone }: { sponsorName: string; onDone: () => v
   const [pop, setPop] = React.useState(false);
   const [liaisonId, setLiaisonId] = React.useState<string | undefined>();
   const [error, setError] = React.useState("");
-  const clash = pk ? inventoryConflicts(state, pk.id, option, undefined, date) : [];
 
   return (
     <form
       className="space-y-4"
       onSubmit={(e) => {
         e.preventDefault();
-        const r = store.addSponsorship({ sponsor, packageId, contactIds: chosen, extra: extra.trim() || undefined, requiresPop: pop, option, liaisonId, date });
+        const r = store.addSponsorship({ sponsor, packageId, contactIds: chosen, extra: extra.trim() || undefined, requiresPop: pop, spaceId, liaisonId, date, priority });
         if (r.error) setError(r.error);
         else onDone();
       }}
@@ -118,7 +131,7 @@ function AddForm({ sponsorName, onDone }: { sponsorName: string; onDone: () => v
             if (next) {
               const o = firstOpen(next);
               setDate(o.date);
-              setOption(o.option);
+              setSpaceId(o.spaceId);
             }
             setError("");
           }}
@@ -141,9 +154,16 @@ function AddForm({ sponsorName, onDone }: { sponsorName: string; onDone: () => v
       {pk?.perDay && (
         <div className="space-y-1.5">
           <Label htmlFor="day">Day</Label>
-          <NativeSelect id="day" value={date} onChange={(e) => setDate(e.target.value)}>
+          <NativeSelect
+            id="day"
+            value={date}
+            onChange={(e) => {
+              setDate(e.target.value);
+              setSpaceId(avail(pk, e.target.value).spaces[0]?.id);
+            }}
+          >
             {daysOf(pk).map((d) => {
-              const open = pk.options?.length ? pk.options.some((o) => free(pk, o.name, d)) : free(pk, undefined, d);
+              const open = avail(pk, d).open;
               return (
                 <option key={d} value={d} disabled={!open}>
                   {formatDate(d, { weekday: "long", month: "short", day: "numeric" })}
@@ -155,27 +175,30 @@ function AddForm({ sponsorName, onDone }: { sponsorName: string; onDone: () => v
         </div>
       )}
 
-      {pk?.options?.length ? (
+      {pickSpaces.length > 1 || (pickSpaces[0] && pickSpaces[0].count > 1) ? (
         <div className="space-y-1.5">
-          <Label htmlFor="opt">{pk.optionLabel ?? "Option"}</Label>
-          <NativeSelect id="opt" value={option} onChange={(e) => setOption(e.target.value)}>
-            {pk.options.map((o) => {
-              const sold = !free(pk, o.name, date);
+          <Label htmlFor="space">Space</Label>
+          <NativeSelect id="space" value={spaceId} onChange={(e) => setSpaceId(e.target.value)}>
+            {pickSpaces.map((x) => {
+              const left = x.count - (used.get(x.id) ?? 0);
               return (
-                <option key={o.name} value={o.name} disabled={sold}>
-                  {o.name}
-                  {sold ? " (sold)" : ""}
+                <option key={x.id} value={x.id} disabled={left <= 0}>
+                  {x.name}
+                  {left <= 0 ? " (sold)" : x.count > 1 ? ` (${left} of ${x.count} left)` : ""}
                 </option>
               );
             })}
           </NativeSelect>
         </div>
       ) : null}
-      {clash.length > 0 && (
-        <p className="text-destructive text-sm">
-          Already sold{date ? " that day" : ""}: {clash.map((f) => f.name).join(", ")}.
-        </p>
-      )}
+      {pk && !now.open && <p className="text-destructive text-sm">Sold out{pk.perDay ? " that day" : ""}.</p>}
+      <label className="flex items-start gap-2 text-sm">
+        <input type="checkbox" className="mt-1" checked={priority} onChange={(e) => setPriority(e.target.checked)} />
+        <span>
+          First pick
+          <span className="text-muted-foreground block text-xs">They choose their placement first, like their partner table.</span>
+        </span>
+      </label>
 
       <fieldset className="space-y-2">
         <legend className="text-sm font-medium">Contacts</legend>
@@ -248,7 +271,7 @@ function AddForm({ sponsorName, onDone }: { sponsorName: string; onDone: () => v
       )}
       {error && <p className="text-destructive text-sm">{error}</p>}
       <DialogFooter>
-        <Button type="submit" disabled={!sponsor || chosen.length === 0 || clash.length > 0}>
+        <Button type="submit" disabled={!sponsor || chosen.length === 0 || !now.open || (pk?.takes === "pick" && !spaceId)}>
           Add sponsorship
         </Button>
       </DialogFooter>

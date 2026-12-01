@@ -16,19 +16,19 @@ Admins:
 
 ## How it fits together
 
-Venue, then activity, then fixtures, then packages, then tasks.
+Activity, then spaces, then packages, then tasks.
 
-- **Activity.** Something that happens at a venue, on its own days and times: Booth theater runs Tue to Thu, 10am to 6pm. Activities are for sponsors, for speakers, or agenda only (Customer Workshop and CAB). An activity can't be deleted while sessions or sponsors are in it.
-- **Fixture.** A physical thing in a sponsor activity, with a quantity. Fixtures can share space: the demo zone's full back wall and its left and right halves can't be sold together, and each has its own template. "They supply" means the sponsor sends artwork (with our template), a video loop, or a screen setup (loop, own laptop or Mac mini). "We build" means DDN makes it, with an optional "Messaging and graphics" task first, then a proof.
-- **Package.** What's sold: what's included, which fixtures, and a due date for every task. Options cover versions of a package, like the demo zone half takeover on the left or the right. Packages can't oversell a fixture.
-- **Sample images** sit on each package: mockups or photos of what the sponsor gets. Sponsors see them with what's included. Uploads in this POC stay in the browser that added them.
-- **Tasks** come from the package. Every sponsorship adds brand files (once per sponsor) and, for sponsors tagged Requires POP, a POP request and proof of performance.
+- **Activity.** Something that happens at a venue, on its own days and times: DDN Booth Theater runs Tue to Thu, 10am to 6pm. Activities hold sponsorships, sessions, or appear on the agenda only (Customer Workshop and CAB). An activity can't be deleted while sessions or sponsors are in it.
+- **Space.** What sponsor packages use up at an activity. A named spot is sold once (Left Station, Floor 2). A pool can be sold as many times as its count (Partner Tables, 12).
+- **Package.** What's sold, written like the prospectus: what's included, images, and how it's sold. Once for the event, or by the day. It takes one space picked when the sponsor is added, every space (a full takeover), or no space. A full takeover on Tuesday blocks both halves on Tuesday; a half on Tuesday blocks the full takeover on Tuesday.
+- **Tasks.** Each package lists the sponsor's tasks directly: artwork (with a template, and a different template per space where needed, like each After Dark floor), video loop, screen setup, messaging and graphics, proof (optionally in pieces). Each has its own due date and guidelines. Brand files (once per sponsor) and POP (for sponsors tagged as needing it) are added to every sponsor package.
+- **First pick.** A sponsorship can be marked First pick, so the events team knows who chooses placement first.
 
 ## Admin tabs
 
 - **Agenda.** Each day, by venue, then activity, with Everything, Sponsorships and Sessions views. Each activity shows its hours, the sponsors in it (with the option, like "Left") and its sessions. Add a session or a sponsorship from here. Names open the sponsor or speaker page.
 - **All items.** Every task, opening on what needs action: overdue tasks and tasks with DDN.
-- **Setup.** Super admin only for now. Event (dates, time zone, the note under package images, the wrap switch for POP), Activities (where and when), Fixtures (what can be sold at each activity, how many, and what shares space), Packages (fixtures assembled into what's sold), People and the Activity log. Editing opens in a panel on the right.
+- **Setup.** Super admin only for now. Event (dates, time zone, the note under package images, the wrap switch for POP), Activities (where, when, and their spaces), Packages (how each is sold and its tasks), People and the Activity log. Editing opens in a panel on the right.
 - **People** (in Setup). Click anyone to edit them or remove them. Removing someone takes them off their sessions and sponsorships, unless they are the only speaker or the only contact.
 - **DDN liaison.** Each sponsor and each speaker has a DDN liaison, shown to them with email and phone. Speakers default to the admin who owns their group; sponsors default to the sponsors admin. Change it on the sponsor or speaker page.
 - **Follow-up email.** On each sponsor and speaker page, "Copy follow-up email" writes an email for one person: what's overdue, what's ready to review, what's due in the next 14 days, and their own sign-in link. Edit it, copy it, or open it in your mail app. The app sends nothing itself.

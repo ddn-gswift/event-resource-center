@@ -32,7 +32,7 @@ export function SponsorSections({
   audience: "admin" | "sponsor";
   subtitle?: React.ReactNode;
 }) {
-  const { state, setRequiresPop, removeSponsorship, setSponsorLiaison } = useStore();
+  const { state, setRequiresPop, removeSponsorship, setSponsorLiaison, setPriority } = useStore();
   const liaison = sponsorLiaison(state, sponsor);
   const setLiaison = sponsorships.find((s) => s.liaisonId)?.liaisonId;
   const fallback = state.participants.find((p) => p.role === "admin" && p.adminType === "sponsors");
@@ -82,7 +82,8 @@ export function SponsorSections({
               <div className="flex flex-wrap items-start justify-between gap-2">
                 <div>
                   <CardTitle className="text-xl">
-                    {sponsorshipName(pk?.name ?? act.name, sh)}
+                    {sponsorshipName(state, pk?.name ?? act.name, sh)}
+                    {sh.priority && <Badge variant="outline" className="border-action text-foreground ml-2 align-middle">First pick</Badge>}
                   </CardTitle>
                   <CardDescription className="mt-1">
                     {act.name} · {act.place}
@@ -92,6 +93,10 @@ export function SponsorSections({
                 {audience === "admin" && (
                   <div className="flex items-center gap-2">
                     {overdue > 0 && <Badge variant="destructive">{overdue} overdue</Badge>}
+                    <label className="text-muted-foreground flex items-center gap-1.5 text-xs">
+                      <input type="checkbox" checked={!!sh.priority} onChange={(e) => setPriority(sh.id, e.target.checked)} />
+                      First pick
+                    </label>
                     <Button
                       variant="ghost"
                       size="sm"

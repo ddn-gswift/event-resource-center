@@ -17,7 +17,7 @@ export function ActivityEditor({ initial, onClose }: { initial?: Activity; onClo
   const { state, saveActivity, deleteActivity } = useStore();
   const ev = state.events[0];
   const [a, setA] = React.useState<Activity>(
-    initial ?? { id: uid("a"), eventId: ev.id, name: "", venue: state.activities[0]?.venue ?? "", place: "", usedBy: "Sponsors", schedule: [{ date: ev.startDate, start: "10:00", end: "18:00" }], fixtures: [], guidelines: [] }
+    initial ?? { id: uid("a"), eventId: ev.id, name: "", venue: state.activities[0]?.venue ?? "", place: "", usedBy: "Sponsors", schedule: [{ date: ev.startDate, start: "10:00", end: "18:00" }], spaces: [], guidelines: [] }
   );
   const [error, setError] = React.useState("");
   const set = <K extends keyof Activity>(k: K, v: Activity[K]) => setA((x) => ({ ...x, [k]: v }));
@@ -30,13 +30,13 @@ export function ActivityEditor({ initial, onClose }: { initial?: Activity; onClo
       <DialogContent className="sm:max-w-2xl">
         <DialogHeader>
           <DialogTitle>{initial ? `Edit ${initial.name}` : "Add an activity"}</DialogTitle>
-          <DialogDescription>Where it happens and when. Fixtures are set up on the Fixtures tab.</DialogDescription>
+          <DialogDescription>Where it happens, when, and what can be sold there.</DialogDescription>
         </DialogHeader>
         <form
           className="space-y-5"
           onSubmit={(e) => {
             e.preventDefault();
-            saveActivity({ ...a, name: a.name.trim(), venue: a.venue.trim(), place: a.place.trim(),  });
+            saveActivity({ ...a, name: a.name.trim(), venue: a.venue.trim(), place: a.place.trim(), spaces: a.spaces.filter((x) => x.name.trim()).map((x) => ({ ...x, name: x.name.trim() })) });
             onClose();
           }}
         >
@@ -86,6 +86,43 @@ export function ActivityEditor({ initial, onClose }: { initial?: Activity; onClo
               <Input id="a-place" required value={a.place} onChange={(e) => set("place", e.target.value)} placeholder="For example: Booth bar and LED Column" />
             </div>
           </div>
+
+          {a.usedBy === "Sponsors" && (
+            <fieldset className="space-y-2">
+              <legend className="text-sm font-medium">Spaces</legend>
+              <p className="text-muted-foreground text-xs">What packages here use up. A named spot (Left Station, Floor 2) is sold once. A pool (Partner Tables) can be sold as many times as you set.</p>
+              {a.spaces.map((x, i) => {
+                const inUse = state.sponsorships.some((sh) => sh.spaceId === x.id) || state.packages.some((p) => p.spaceIds?.includes(x.id));
+                return (
+                  <div key={x.id} className="grid grid-cols-[1fr_6rem_auto] gap-2">
+                    <Input aria-label="Space name" required placeholder="Left Station" value={x.name} onChange={(e) => set("spaces", a.spaces.map((y, j) => (j === i ? { ...y, name: e.target.value } : y)))} />
+                    <Input
+                      aria-label="How many"
+                      title="How many can be sold at once"
+                      type="number"
+                      min={1}
+                      value={x.count}
+                      onChange={(e) => set("spaces", a.spaces.map((y, j) => (j === i ? { ...y, count: Math.max(1, Number(e.target.value) || 1) } : y)))}
+                    />
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon"
+                      aria-label="Remove space"
+                      disabled={inUse}
+                      title={inUse ? "In use by a package or sponsor" : undefined}
+                      onClick={() => set("spaces", a.spaces.filter((_, j) => j !== i))}
+                    >
+                      <Trash2Icon />
+                    </Button>
+                  </div>
+                );
+              })}
+              <Button type="button" variant="outline" size="sm" onClick={() => set("spaces", [...a.spaces, { id: uid("sp"), name: "", count: 1 }])}>
+                <PlusIcon /> Add space
+              </Button>
+            </fieldset>
+          )}
 
           <fieldset className="space-y-2">
             <legend className="text-sm font-medium">Times</legend>

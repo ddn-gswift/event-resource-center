@@ -4,7 +4,7 @@ import * as React from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { PlusIcon } from "lucide-react";
-import { useStore } from "@/lib/store";
+import { sponsorshipName, useStore } from "@/lib/store";
 import { PageHeader, RequireRole } from "@/components/app-shell";
 import { SessionDialog, type Draft } from "@/components/session-dialog";
 import { AddSponsorship } from "@/components/add-sponsorship";
@@ -136,7 +136,7 @@ function ActivityCard({ a, day, onEditSession }: { a: Activity; day: string; onE
     .map((b) => `${formatTime(b.start)} to ${formatTime(b.end)}${b.label ? ` (${b.label})` : ""}`)
     .join(", ");
   // Packages sold by the day only show on their day.
-  const sponsorships = state.sponsorships.filter((s) => s.activityId === a.id && (!s.date || s.date === day));
+  const sponsorships = state.sponsorships.filter((s) => s.activityId === a.id && (!s.date || s.date === day)).sort((x, y) => Number(!!y.priority) - Number(!!x.priority));
   const sessions = state.sessions.filter((s) => s.activityId === a.id && s.date === day).sort((x, y) => x.start.localeCompare(y.start));
   const row = "hover:bg-muted/50 grid cursor-pointer items-center gap-x-4 gap-y-0.5 px-5 py-2.5 text-sm sm:grid-cols-[9rem_minmax(0,1.6fr)_minmax(0,1fr)_8rem]";
   // Links inside a row (a speaker's name) go to their own page, not the row's.
@@ -166,8 +166,8 @@ function ActivityCard({ a, day, onEditSession }: { a: Activity; day: string; onE
                   {sh.sponsor}
                 </Link>
                 <span className="text-muted-foreground">
-                  {pk?.name}
-                  {sh.option ? `, ${sh.option}` : ""}
+                  {sponsorshipName(state, pk?.name ?? "", { spaceId: sh.spaceId, packageId: sh.packageId })}
+                  {sh.priority && <Badge variant="outline" className="border-action text-foreground ml-2">First pick</Badge>}
                 </span>
                 <span className="flex justify-end">
                   {overdue > 0 ? (

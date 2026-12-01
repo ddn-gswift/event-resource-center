@@ -2,7 +2,7 @@ import { addDays, reviewPieces, rollUpReviews, today } from "./rules";
 import { sessionItems, sponsorPackageItems, sponsorshipItems } from "./generate";
 import type { Activity, AppState, Deliverable, DeliverableType, EventRecord, KitSlot, LogEntry, PackageItem, PackageTemplate, Participant, Session, Sponsorship, SubmissionContent } from "./types";
 
-export const STATE_VERSION = 19;
+export const STATE_VERSION = 20;
 
 const basePath = process.env.NEXT_PUBLIC_BASE_PATH || "";
 
@@ -43,7 +43,7 @@ export function buildSeed(): AppState {
       place: "Theater LED Wall",
       usedBy: "Speakers",
       schedule: hall(),
-      fixtures: [],
+      spaces: [],
       guidelines: [
         "The LED wall is 16:9. Build your slides at 1920 x 1080.",
         "Start from the DDN theater template. Keep the bottom 10% of each slide clear for the name overlay.",
@@ -66,65 +66,9 @@ export function buildSeed(): AppState {
       usedBy: "Sponsors",
       schedule: hall(),
       guidelines: [],
-      fixtures: [
-        {
-          id: "f_tv_left",
-          name: "Left TV",
-          kind: "supply",
-          supplies: "screen",
-          quantity: 1,
-          guidelines: [
-            "Sponsoring the demo zone means staffing it. Someone from your team needs to be at the station every show hour.",
-            "Your own laptop connects by HDMI. Bring an adapter if you need one.",
-            "A loop should be an MP4 or a PPTX set to auto-advance, 1920 x 1080, no audio.",
-            "For a more complex build we can supply a Mac mini.",
-          ],
-        },
-        {
-          id: "f_tv_right",
-          name: "Right TV",
-          kind: "supply",
-          supplies: "screen",
-          quantity: 1,
-          guidelines: [
-            "Sponsoring the demo zone means staffing it. Someone from your team needs to be at the station every show hour.",
-            "Your own laptop connects by HDMI. Bring an adapter if you need one.",
-            "A loop should be an MP4 or a PPTX set to auto-advance, 1920 x 1080, no audio.",
-            "For a more complex build we can supply a Mac mini.",
-          ],
-        },
-        {
-          id: "f_wrap_left",
-          name: "Left Wrap",
-          partOf: "f_wrap_full",
-          kind: "supply",
-          supplies: "artwork",
-          quantity: 1,
-          formats: ["pdf", "ai", "eps"],
-          guidelines: ["Use our template. It has the bleed and the DDN lockup area marked.", "Print-ready PDF, AI or EPS, with fonts outlined."],
-          templates: [tpl("Left Wrap template, 10 x 8 ft (PDF)", "demo-zone-wrap-half-template.pdf")],
-        },
-        {
-          id: "f_wrap_right",
-          name: "Right Wrap",
-          partOf: "f_wrap_full",
-          kind: "supply",
-          supplies: "artwork",
-          quantity: 1,
-          formats: ["pdf", "ai", "eps"],
-          guidelines: ["Use our template. It has the bleed and the DDN lockup area marked.", "Print-ready PDF, AI or EPS, with fonts outlined."],
-          templates: [tpl("Right Wrap template, 10 x 8 ft (PDF)", "demo-zone-wrap-half-template.pdf")],
-        },
-        {
-          id: "f_wrap_full",
-          name: "Full Back Wall",
-          kind: "supply",
-          supplies: "artwork",
-          quantity: 1,
-          formats: ["pdf", "ai", "eps"],
-          guidelines: ["The full back wall is one continuous print across both stations. Use the full wall template, not the halves.", "Print-ready PDF, AI or EPS, with fonts outlined."],
-          templates: [tpl("Full Back Wall template, 20 x 8 ft (PDF)", "demo-zone-wrap-full-template.pdf")],
-        },
+      spaces: [
+        { id: "sp_left", name: "Left Station", count: 1 },
+        { id: "sp_right", name: "Right Station", count: 1 },
       ],
     }),
     A({
@@ -135,16 +79,7 @@ export function buildSeed(): AppState {
       usedBy: "Sponsors",
       schedule: [addDays(S, 1), addDays(S, 2)].map((date) => ({ date, start: "16:00", end: "18:00" })),
       guidelines: [],
-      fixtures: [
-        {
-          id: "f_column",
-          name: "LED Column",
-          kind: "build",
-          needsContent: true,
-          quantity: 1,
-          guidelines: ["We build your loop for the LED Column, 1536 x 1152px per face.", "Check the messaging and the motion, then approve or ask for changes."],
-        },
-      ],
+      spaces: [{ id: "sp_column", name: "LED Column", count: 1 }],
     }),
     A({
       id: "a_cafe",
@@ -154,20 +89,11 @@ export function buildSeed(): AppState {
       usedBy: "Sponsors",
       schedule: hall(),
       guidelines: [],
-      fixtures: [
-        {
-          id: "f_cafe_tvs",
-          name: "Compute Cafe TVs",
-          kind: "supply",
-          supplies: "loop",
-          quantity: 1,
-          guidelines: ["One loop plays on all 3 TVs.", "MP4, 1920 x 1080, no audio. 15 to 60 seconds. It plays on repeat all day."],
-        },
-      ],
+      spaces: [{ id: "sp_cafe", name: "Compute Cafe", count: 1 }],
     }),
-    A({ id: "a_gala", name: "Opening Gala", venue: "DDN Booth 4211", place: "Exhibit Floor", usedBy: "Other", schedule: [{ date: S, start: "19:00", end: "21:00" }], fixtures: [], guidelines: [] }),
+    A({ id: "a_gala", name: "Opening Gala", venue: "DDN Booth 4211", place: "Exhibit Floor", usedBy: "Other", schedule: [{ date: S, start: "19:00", end: "21:00" }], spaces: [], guidelines: [] }),
     // Convergence
-    A({ id: "a_cab", name: "Customer Workshop and CAB", venue: "Convergence", place: "Revel Motor Row, Floors 2 and 3", usedBy: "Other", schedule: [{ date: S, start: "09:00", end: "16:30" }], fixtures: [], guidelines: [] }),
+    A({ id: "a_cab", name: "Customer Workshop and CAB", venue: "Convergence", place: "Revel Motor Row, Floors 2 and 3", usedBy: "Other", schedule: [{ date: S, start: "09:00", end: "16:30" }], spaces: [], guidelines: [] }),
     A({
       id: "a_lightning",
       name: "Lightning Talks",
@@ -175,7 +101,7 @@ export function buildSeed(): AppState {
       place: "Revel Motor Row, Main Stage",
       usedBy: "Speakers",
       schedule: [{ date: S, start: "13:00", end: "16:30" }],
-      fixtures: [],
+      spaces: [],
       guidelines: ["Lightning talks are 10 minutes, with no Q&A.", "Build at 1920 x 1080 from the Convergence template.", "PowerPoint only.", "Check in at the main stage 15 minutes before your slot."],
       resources: [res("Speaker guidelines (PDF)", "lightning-talks-speaker-guidelines.pdf", "pdf"), res("Presentation template (PPTX)", "ddn-convergence-template.pptx", "pptx")],
     }),
@@ -187,7 +113,7 @@ export function buildSeed(): AppState {
       usedBy: "Sponsors",
       schedule: [{ date: S, start: "13:00", end: "16:30" }],
       guidelines: [],
-      fixtures: [{ id: "f_pullup", name: "Pull-up Banner", kind: "build", needsContent: false, quantity: 12, guidelines: ["We design your pull-up in Convergence colors from your brand files.", "You're welcome to bring your own as well."] }],
+      spaces: [{ id: "sp_tables", name: "Partner Tables", count: 12 }],
     }),
     // After Dark
     A({
@@ -198,22 +124,12 @@ export function buildSeed(): AppState {
       usedBy: "Sponsors",
       schedule: [{ date: addDays(S, 1), start: "19:00", end: "23:59" }],
       guidelines: [],
-      fixtures: [
-        ...[
-          ["f_floor1", "Floor 1, The Lounge"],
-          ["f_floor2", "Floor 2, Deco Supper Club"],
-          ["f_floor3", "Floor 3, The Disco"],
-        ].map(([id, name]) => ({
-          id,
-          name,
-          kind: "build" as const,
-          needsContent: false,
-          quantity: 1,
-          proofParts: ["Mirrors", "Coasters", "Table tents", "Gobo"],
-          guidelines: ["Mirrors, coasters, table tents and the gobo, signed \"DDN After Dark, supported by\" your name.", "We build it from your brand files and send a proof."],
-        })),
-        { id: "f_cocktail", name: "Signature Cocktail", kind: "build", needsContent: true, quantity: 1, guidelines: ["A cocktail named for you, on every bar menu and the bar signage.", "Suggest a name, or leave it to us. Tell us any flavor or color to match your brand."] },
-        { id: "f_photobooth", name: "Photo Booth", kind: "build", needsContent: true, quantity: 1, guidelines: ["We brand the photo booth frame and the printed strips.", "Tell us any line you'd like on the strip."] },
+      spaces: [
+        { id: "sp_floor1", name: "Floor 1, The Lounge", count: 1 },
+        { id: "sp_floor2", name: "Floor 2, Deco Supper Club", count: 1 },
+        { id: "sp_floor3", name: "Floor 3, The Disco", count: 1 },
+        { id: "sp_cocktail", name: "Signature Cocktail", count: 1 },
+        { id: "sp_booth", name: "Photo Booth", count: 1 },
       ],
     }),
   ];
@@ -276,11 +192,24 @@ export function buildSeed(): AppState {
     { key: "pop_request", type: "pop_form", label: "POP request", dueDate: addDays(S, -14), per: "session", pop: true },
     { key: "pop_delivery", type: "pop_report", label: "Proof of performance", dueDate: addDays(ev.endDate, 14), per: "session", pop: true },
   ];
-  const act = (id: string) => activities.find((a) => a.id === id)!;
-  const SP = (p: Omit<PackageTemplate, "kind" | "items" | "fixtureIds"> & { fixtureIds: string[]; options?: PackageTemplate["options"] }): PackageTemplate => {
-    const all = [...p.fixtureIds, ...(p.options ?? []).flatMap((o) => o.fixtureIds)];
-    return { ...p, kind: "sponsor", items: sponsorPackageItems(ev, act(p.activityId), all) };
+  // Sponsor packages: name, what's included, what they take, and their tasks with dates.
+  const T = (key: string, type: PackageItem["type"], label: string, before: number, extra: Partial<PackageItem> = {}): PackageItem => ({ key, type, label, dueDate: addDays(S, -before), ...extra });
+  const SP = (p: Omit<PackageTemplate, "kind" | "items"> & { tasks: PackageItem[] }): PackageTemplate => {
+    const { tasks, ...rest } = p;
+    return { ...rest, kind: "sponsor", items: sponsorPackageItems(ev, tasks) };
   };
+  const screen = (n = "") =>
+    T(`screen${n}`, "demo_content", n ? `Screen setup, ${n === "l" ? "Left TV" : "Right TV"}` : "Screen setup", 10, {
+      formats: ["pptx", "mp4", "mov"],
+      guidelines: [
+        "Sponsoring the demo zone means staffing it. Someone from your team needs to be at the station all day.",
+        "Your own laptop connects by HDMI. Bring an adapter if you need one.",
+        "A loop should be an MP4 or a PPTX set to auto-advance, 1920 x 1080, no audio.",
+        "For a more complex build we can supply a Mac mini.",
+      ],
+    });
+  const wallRules = ["Print-ready PDF, AI or EPS, with fonts outlined.", "Keep the DDN lockup area clear."];
+  const floorTemplate = (n: number) => [tpl(`Floor ${n} branding template (PDF)`, `after-dark-floor-${n}-template.pdf`)];
 
   const packages: PackageTemplate[] = [
     {
@@ -295,7 +224,6 @@ export function buildSeed(): AppState {
         "A speaker card promoted on DDN's social channels before the show",
         "Your name and session on the booth agenda screens",
       ],
-      fixtureIds: [],
       items: speakerItems("15 minutes plus 5 minutes of questions"),
     },
     {
@@ -304,98 +232,125 @@ export function buildSeed(): AppState {
       activityId: "a_lightning",
       name: "Lightning Talk",
       particulars: ["A 10 minute lightning talk on the Convergence main stage", "A speaker card promoted on DDN's social channels before the show", "Your talk in the Convergence recap video"],
-      fixtureIds: [],
       items: speakerItems("10 minutes, no Q&A"),
     },
     SP({
       id: "pk_demo_full",
       activityId: "a_demo",
       name: "Demo Zone Full Takeover",
-      samples: [{ id: "smp_demo-zone-full", href: `${basePath}/resources/sample-demo-zone-full.png` }, { id: "smp_demo-station", href: `${basePath}/resources/sample-demo-station.png` }],
       perDay: true,
+      takes: "all",
+      samples: [{ id: "smp_dzf1", href: `${basePath}/resources/sample-demo-zone-full.png` }, { id: "smp_dzf2", href: `${basePath}/resources/sample-demo-station.png` }],
       particulars: ["Both demo stations, all day", "Both demo zone screens", "The full back wall, one continuous print in your artwork"],
-      fixtureIds: ["f_tv_left", "f_tv_right", "f_wrap_full"],
+      tasks: [
+        T("artwork", "artwork", "Back wall artwork", 28, { formats: ["pdf", "ai", "eps"], guidelines: ["The full back wall is one print across both stations. Use the full wall template.", ...wallRules], templates: [tpl("Full back wall template, 20 x 8 ft (PDF)", "demo-zone-wrap-full-template.pdf")] }),
+        screen("l"),
+        screen("r"),
+      ],
     }),
     SP({
       id: "pk_demo_half",
       activityId: "a_demo",
       name: "Demo Zone Half Takeover",
       perDay: true,
-      samples: [{ id: "smp_demo-zone", href: `${basePath}/resources/sample-demo-zone.png` }, { id: "smp_demo-zone-full", href: `${basePath}/resources/sample-demo-zone-full.png` }, { id: "smp_demo-station", href: `${basePath}/resources/sample-demo-station.png` }],
-      particulars: ["One demo station, all day", "One demo zone screen", "Half of the demo zone wrap, in your artwork"],
-      fixtureIds: [],
-      optionLabel: "Side",
-      options: [
-        { name: "Left", fixtureIds: ["f_tv_left", "f_wrap_left"] },
-        { name: "Right", fixtureIds: ["f_tv_right", "f_wrap_right"] },
+      takes: "pick",
+      spaceIds: ["sp_left", "sp_right"],
+      samples: [{ id: "smp_dzh1", href: `${basePath}/resources/sample-demo-zone.png` }, { id: "smp_dzh2", href: `${basePath}/resources/sample-demo-station.png` }],
+      particulars: ["One demo station, all day", "One demo zone screen", "Your half of the back wall, in your artwork"],
+      tasks: [
+        T("artwork", "artwork", "Back wall artwork", 28, { formats: ["pdf", "ai", "eps"], guidelines: ["Your half of the back wall. Use the half wall template.", ...wallRules], templates: [tpl("Half back wall template, 10 x 8 ft (PDF)", "demo-zone-wrap-half-template.pdf")] }),
+        screen(),
       ],
     }),
     SP({
       id: "pk_column",
       activityId: "a_pints",
       name: "LED Column",
-      samples: [{ id: "smp_led-column", href: `${basePath}/resources/sample-led-column.png` }, { id: "smp_led-column-2", href: `${basePath}/resources/sample-led-column-2.png` }],
+      takes: "pick",
+      spaceIds: ["sp_column"],
+      samples: [{ id: "smp_col1", href: `${basePath}/resources/sample-led-column.png` }, { id: "smp_col2", href: `${basePath}/resources/sample-led-column-2.png` }],
       particulars: ["A loop built by DDN on the LED Column during Pints and Petabytes", "Your name on the Pints and Petabytes signage"],
-      fixtureIds: ["f_column"],
+      tasks: [
+        T("content", "content_brief", "LED Column: messaging and graphics", 24, { guidelines: ["Tell us the headline and anything you want shown. We build the loop at 1536 x 1152px per face."] }),
+        T("proof", "proof", "LED Column: proof", 21, { guidelines: ["Check the messaging and the motion, then approve or ask for changes."] }),
+      ],
     }),
     SP({
       id: "pk_cafe",
       activityId: "a_cafe",
       name: "Compute Cafe Sponsor",
-      samples: [{ id: "smp_compute-cafe", href: `${basePath}/resources/sample-compute-cafe.png` }, { id: "smp_compute-cafe-menu", href: `${basePath}/resources/sample-compute-cafe-menu.png` }],
       perDay: true,
+      takes: "pick",
+      spaceIds: ["sp_cafe"],
+      samples: [{ id: "smp_cafe1", href: `${basePath}/resources/sample-compute-cafe.png` }, { id: "smp_cafe2", href: `${basePath}/resources/sample-compute-cafe-menu.png` }],
       particulars: ["Your loop on the 3 Compute Cafe TVs, all day", "Your name on the coffee menu"],
-      fixtureIds: ["f_cafe_tvs"],
+      tasks: [T("loop", "video_loop", "Compute Cafe loop", 10, { guidelines: ["One loop plays on all 3 TVs.", "MP4, 1920 x 1080, no audio. 15 to 60 seconds."] })],
     }),
     SP({
       id: "pk_promenade",
       activityId: "a_promenade",
       name: "Partner Table",
-      samples: [{ id: "smp_pull-up", href: `${basePath}/resources/sample-pull-up.png` }, { id: "smp_partner-table", href: `${basePath}/resources/sample-partner-table.png` }],
+      takes: "pick",
+      spaceIds: ["sp_tables"],
+      samples: [{ id: "smp_pt1", href: `${basePath}/resources/sample-pull-up.png` }, { id: "smp_pt2", href: `${basePath}/resources/sample-partner-table.png` }],
       particulars: ["A partner table on the Partner Promenade, 1pm to 4:30pm", "A pull-up banner in Convergence colors, made by DDN", "Your logo on the Convergence partner wall and landing page"],
-      fixtureIds: ["f_pullup"],
+      tasks: [T("proof", "proof", "Pull-up banner: proof", 21, { guidelines: ["We design your pull-up in Convergence colors from your brand files.", "You're welcome to bring your own as well."] })],
     }),
-    ...([
-      ["1", "The Lounge", "60 seated"],
-      ["2", "Deco Supper Club", "50 to 60 seated"],
-      ["3", "The Disco", "75 to 90 standing"],
-    ] as const).map(([n, room, cap]) =>
-      SP({
-        id: `pk_floor${n}`,
-        activityId: "a_after",
-        name: `Floor ${n} Sponsor`,
-        particulars: [`Floor ${n} at Celeste, ${room}, ${cap}`, "Signed \"DDN After Dark, supported by\" your name", "Your logo on the mirrors, coasters, table tents and gobo"],
-        fixtureIds: [`f_floor${n}`],
-        samples: [{ id: "smp_after-dark-floor", href: `${basePath}/resources/sample-after-dark-floor.png` }, { id: "smp_after-dark-coasters", href: `${basePath}/resources/sample-after-dark-coasters.png` }],
-      })
-    ),
+    SP({
+      id: "pk_floor",
+      activityId: "a_after",
+      name: "Floor Sponsor",
+      takes: "pick",
+      spaceIds: ["sp_floor1", "sp_floor2", "sp_floor3"],
+      samples: [{ id: "smp_fl1", href: `${basePath}/resources/sample-after-dark-floor.png` }, { id: "smp_fl2", href: `${basePath}/resources/sample-after-dark-coasters.png` }],
+      particulars: ["One floor at Celeste for the night", "Signed \"DDN After Dark, supported by\" your name", "Your logo on the mirrors, coasters, table tents and gobo"],
+      tasks: [
+        T("artwork", "artwork", "Floor branding artwork", 28, {
+          formats: ["pdf", "ai", "eps"],
+          guidelines: ["Your logo lockup for the mirrors, coasters, table tents and gobo. Each floor has its own template."],
+          templates: floorTemplate(3),
+          spaceTemplates: { sp_floor1: floorTemplate(1), sp_floor2: floorTemplate(2), sp_floor3: floorTemplate(3) },
+        }),
+        T("proof", "proof", "Floor branding: proofs", 21, { parts: ["Mirrors", "Coasters", "Table tents", "Gobo"], guidelines: ["We build it from your brand files and send a proof of each piece."] }),
+      ],
+    }),
     SP({
       id: "pk_cocktail",
       activityId: "a_after",
       name: "Signature Cocktail",
+      takes: "pick",
+      spaceIds: ["sp_cocktail"],
+      samples: [{ id: "smp_ck1", href: `${basePath}/resources/sample-signature-cocktail.png` }, { id: "smp_ck2", href: `${basePath}/resources/sample-signature-cocktail-2.png` }],
       particulars: ["A cocktail named for you on every floor's bar", "Your name on the bar menus and signage"],
-      fixtureIds: ["f_cocktail"],
-      samples: [{ id: "smp_signature-cocktail", href: `${basePath}/resources/sample-signature-cocktail.png` }, { id: "smp_signature-cocktail-2", href: `${basePath}/resources/sample-signature-cocktail-2.png` }],
+      tasks: [
+        T("content", "content_brief", "Cocktail name and colors", 24, { guidelines: ["Suggest a name, or leave it to us. Tell us any flavor or color to match your brand."] }),
+        T("proof", "proof", "Bar menu and signage: proof", 21),
+      ],
     }),
     SP({
       id: "pk_photobooth",
       activityId: "a_after",
       name: "Photo Booth Sponsor",
+      takes: "pick",
+      spaceIds: ["sp_booth"],
+      samples: [{ id: "smp_pb1", href: `${basePath}/resources/sample-photo-booth.png` }, { id: "smp_pb2", href: `${basePath}/resources/sample-photo-booth-2.png` }],
       particulars: ["The branded photo booth on the rooftop", "Your line on every printed strip"],
-      fixtureIds: ["f_photobooth"],
-      samples: [{ id: "smp_photo-booth", href: `${basePath}/resources/sample-photo-booth.png` }, { id: "smp_photo-booth-2", href: `${basePath}/resources/sample-photo-booth-2.png` }],
+      tasks: [
+        T("content", "content_brief", "Photo strip line", 24, { guidelines: ["Tell us any line you'd like on the strip."] }),
+        T("proof", "proof", "Photo booth frame and strip: proof", 21),
+      ],
     }),
   ];
 
   const sponsorships: Sponsorship[] = [
-    { id: "sh_stratus_demo", eventId: ev.id, activityId: "a_demo", packageId: "pk_demo_half", option: "Left", date: addDays(S, 1), sponsor: "Stratus Cloud", particulars: [], contactIds: ["sc_ng", "sc_carter"], onSiteContact: "Taylor Quinn, DDN events", requiresPop: true },
-    { id: "sh_stratus_prom", eventId: ev.id, activityId: "a_promenade", packageId: "pk_promenade", sponsor: "Stratus Cloud", particulars: [], contactIds: ["sc_ng"], onSiteContact: "Taylor Quinn, DDN events", requiresPop: true },
-    { id: "sh_vector_prom", eventId: ev.id, activityId: "a_promenade", packageId: "pk_promenade", sponsor: "Vector Compute", liaisonId: "p_admin_partner", particulars: ["Two Convergence screens for Vector Compute content"], contactIds: ["sc_chen"], onSiteContact: "Taylor Quinn, DDN events", requiresPop: true },
-    { id: "sh_contoso_col", eventId: ev.id, activityId: "a_pints", packageId: "pk_column", sponsor: "Contoso Systems", particulars: [], contactIds: ["sc_brandt"] },
-    { id: "sh_vantage_cafe", eventId: ev.id, activityId: "a_cafe", packageId: "pk_cafe", date: addDays(S, 1), sponsor: "Vantage Networks", particulars: [], contactIds: ["sc_ortiz"] },
+    { id: "sh_stratus_demo", eventId: ev.id, activityId: "a_demo", packageId: "pk_demo_half", spaceId: "sp_left", date: addDays(S, 1), sponsor: "Stratus Cloud", particulars: [], contactIds: ["sc_ng", "sc_carter"], onSiteContact: "Taylor Quinn, DDN events", requiresPop: true },
+    { id: "sh_stratus_prom", eventId: ev.id, activityId: "a_promenade", packageId: "pk_promenade", spaceId: "sp_tables", priority: true, sponsor: "Stratus Cloud", particulars: [], contactIds: ["sc_ng"], onSiteContact: "Taylor Quinn, DDN events", requiresPop: true },
+    { id: "sh_vector_prom", eventId: ev.id, activityId: "a_promenade", packageId: "pk_promenade", spaceId: "sp_tables", sponsor: "Vector Compute", liaisonId: "p_admin_partner", particulars: ["Two Convergence screens for Vector Compute content"], contactIds: ["sc_chen"], onSiteContact: "Taylor Quinn, DDN events", requiresPop: true },
+    { id: "sh_contoso_col", eventId: ev.id, activityId: "a_pints", packageId: "pk_column", spaceId: "sp_column", sponsor: "Contoso Systems", particulars: [], contactIds: ["sc_brandt"] },
+    { id: "sh_vantage_cafe", eventId: ev.id, activityId: "a_cafe", packageId: "pk_cafe", spaceId: "sp_cafe", date: addDays(S, 1), sponsor: "Vantage Networks", particulars: [], contactIds: ["sc_ortiz"] },
     { id: "sh_northwind_demo", eventId: ev.id, activityId: "a_demo", packageId: "pk_demo_full", date: addDays(S, 2), sponsor: "Northwind Compute", particulars: [], contactIds: ["sc_haddad"], requiresPop: true },
-    { id: "sh_northwind_booth", eventId: ev.id, activityId: "a_after", packageId: "pk_photobooth", sponsor: "Northwind Compute", particulars: [], contactIds: ["sc_haddad"], requiresPop: true },
-    { id: "sh_contoso_floor", eventId: ev.id, activityId: "a_after", packageId: "pk_floor3", sponsor: "Contoso Systems", particulars: [], contactIds: ["sc_brandt"] },
+    { id: "sh_northwind_booth", eventId: ev.id, activityId: "a_after", packageId: "pk_photobooth", spaceId: "sp_booth", sponsor: "Northwind Compute", particulars: [], contactIds: ["sc_haddad"], requiresPop: true },
+    { id: "sh_contoso_floor", eventId: ev.id, activityId: "a_after", packageId: "pk_floor", spaceId: "sp_floor3", sponsor: "Contoso Systems", particulars: [], contactIds: ["sc_brandt"] },
   ];
 
   // ---- Tasks, generated from the packages ----

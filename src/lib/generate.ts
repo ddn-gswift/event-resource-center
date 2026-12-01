@@ -1,5 +1,5 @@
 import { addDays, SPONSOR_LEVEL_TYPES } from "./rules";
-import type { Activity, AppState, Deliverable, EventRecord, Fixture, PackageItem, PackageTemplate, Session, Sponsorship } from "./types";
+import type { AppState, Deliverable, EventRecord, PackageItem, PackageTemplate, Session, Space, Sponsorship } from "./types";
 
 // Turns packages into tasks. Used by the seed, by adding sessions and sponsors,
 // and by package edits.
@@ -34,77 +34,65 @@ export function defaultDue(ev: EventRecord, type: PackageItem["type"]) {
   return addDays(ev.startDate, -(before[type] ?? 14));
 }
 
-/** The tasks a fixture creates. */
-function fixtureTasks(f: Fixture): Omit<PackageItem, "dueDate">[] {
-  const base = { fixtureId: f.id, guidelines: f.guidelines, formats: f.formats };
-  if (f.kind === "supply") {
-    if (f.supplies === "artwork") return [{ ...base, key: `${f.id}:artwork`, type: "artwork", label: `${f.name}: artwork`, templates: f.templates }];
-    if (f.supplies === "screen") return [{ ...base, key: `${f.id}:screen`, type: "demo_content", label: `${f.name}: screen setup`, formats: f.formats ?? ["pptx", "mp4", "mov"] }];
-    return [{ ...base, key: `${f.id}:loop`, type: "video_loop", label: `${f.name}: video loop` }];
-  }
-  const out: Omit<PackageItem, "dueDate">[] = [];
-  if (f.needsContent) out.push({ key: `${f.id}:content`, fixtureId: f.id, type: "content_brief", label: `${f.name}: messaging and graphics` });
-  out.push({
-    key: `${f.id}:proof`,
-    fixtureId: f.id,
-    type: "proof",
-    label: f.proofParts?.length ? `${f.name}: proofs` : `${f.name}: proof`,
-    guidelines: f.guidelines,
-    parts: f.proofParts?.length ? f.proofParts : undefined,
-  });
-  return out;
-}
+/** Task types a sponsor package can include, with their default names. */
+export const SPONSOR_TASKS: { type: PackageItem["type"]; label: string; hint: string }[] = [
+  { type: "artwork", label: "Artwork", hint: "They send a print file. Add the template they start from." },
+  { type: "video_loop", label: "Video loop", hint: "They send a loop for our screens." },
+  { type: "demo_content", label: "Screen setup", hint: "They choose a loop, their own laptop, or our Mac mini." },
+  { type: "content_brief", label: "Messaging and graphics", hint: "They tell us what it should say, for something we make." },
+  { type: "proof", label: "Proof", hint: "We make it and they approve. Can be split into pieces." },
+];
 
-/** A sponsor package's tasks, from its fixtures. Keeps dates already set for tasks that stay. */
-export function sponsorPackageItems(ev: EventRecord, activity: Activity, fixtureIds: string[], existing: PackageItem[] = []): PackageItem[] {
-  const keep = (it: Omit<PackageItem, "dueDate">): PackageItem => {
+/** Every sponsor package: brand files first, its own tasks, then POP. Keeps dates already set. */
+export function sponsorPackageItems(ev: EventRecord, tasks: PackageItem[], existing: PackageItem[] = []): PackageItem[] {
+  const keep = (it: Omit<PackageItem, "dueDate"> & { dueDate?: string }): PackageItem => {
     const prev = existing.find((e) => e.key === it.key);
-    return { ...it, dueDate: prev?.dueDate ?? defaultDue(ev, it.type), guidelines: prev?.guidelines ?? it.guidelines };
+    return { ...prev, ...it, dueDate: prev?.dueDate ?? it.dueDate ?? defaultDue(ev, it.type) } as PackageItem;
   };
-  const items: PackageItem[] = [
+  return [
     keep({ key: "brand", type: "brand_kit", label: "Brand files", slots: ["logo_full", "logo_knockout", "guidelines"] }),
-    ...activity.fixtures.filter((f) => fixtureIds.includes(f.id)).flatMap((f) => fixtureTasks(f).map(keep)),
+    ...tasks.filter((t) => !["brand", "pop_request", "pop_delivery"].includes(t.key)),
     keep({ key: "pop_request", type: "pop_form", label: "POP request", pop: true }),
     keep({ key: "pop_delivery", type: "pop_report", label: "Proof of performance", pop: true }),
   ];
-  return items;
 }
 
-/** Fixtures a sponsor gets on a package: the fixed ones plus the option they picked. */
-export function sponsorshipFixtures(pk: PackageTemplate | undefined, option?: string) {
-  if (!pk) return [];
-  return [...pk.fixtureIds, ...(pk.options?.find((o) => o.name === option)?.fixtureIds ?? [])];
-}
-
-/** Every fixture a package could use, options included. */
-export function allPackageFixtures(pk: PackageTemplate) {
-  return [...new Set([...pk.fixtureIds, ...(pk.options ?? []).flatMap((o) => o.fixtureIds)])];
-}
-
-/** Fixtures that would be oversold if this package (and option) were added. */
-/** Two sponsorships compete for fixtures unless both are by-the-day on different days. */
+/** Two sponsorships compete for space unless both are by-the-day on different days. */
 function sameTime(a?: string, b?: string) {
   return !a || !b || a === b;
 }
 
-/**
- * Fixtures this package would use that are already gone: sold out, or their whole or part is sold.
- * For a package sold by the day, only sponsorships on that day count.
- */
-export function inventoryConflicts(state: Pick<AppState, "activities" | "packages" | "sponsorships">, packageId: string, option?: string, ignoreSponsorshipId?: string, date?: string) {
-  const pk = state.packages.find((p) => p.id === packageId);
+/** The spaces a sponsorship holds. */
+export function heldSpaces(state: Pick<AppState, "activities" | "packages">, sh: Pick<Sponsorship, "packageId" | "spaceId">) {
+  const pk = state.packages.find((p) => p.id === sh.packageId);
   const act = state.activities.find((a) => a.id === pk?.activityId);
   if (!pk || !act) return [];
+  if (pk.takes === "all") return act.spaces.map((x) => x.id);
+  if (pk.takes === "pick" && sh.spaceId) return [sh.spaceId];
+  return [];
+}
+
+/** How many of each space are taken at an activity, on a day (or for the whole event). */
+export function spaceUse(state: Pick<AppState, "activities" | "packages" | "sponsorships">, activityId: string, date?: string, ignoreSponsorshipId?: string) {
   const used = new Map<string, number>();
   for (const sh of state.sponsorships) {
-    if (sh.id === ignoreSponsorshipId || !sameTime(sh.date, date)) continue;
-    const other = state.packages.find((p) => p.id === sh.packageId);
-    for (const f of sponsorshipFixtures(other, sh.option)) used.set(f, (used.get(f) ?? 0) + 1);
+    if (sh.activityId !== activityId || sh.id === ignoreSponsorshipId || !sameTime(sh.date, date)) continue;
+    for (const id of heldSpaces(state, sh)) used.set(id, (used.get(id) ?? 0) + 1);
   }
-  const busy = (id?: string) => !!id && (used.get(id) ?? 0) > 0;
-  return sponsorshipFixtures(pk, option)
-    .map((fid) => act.fixtures.find((f) => f.id === fid))
-    .filter((f): f is Fixture => !!f && ((used.get(f.id) ?? 0) >= f.quantity || busy(f.partOf) || act.fixtures.some((g) => g.partOf === f.id && busy(g.id))));
+  return used;
+}
+
+/** Spaces this package could still go into on that day. Empty means sold out. For "none", always open. */
+export function openSpaces(state: Pick<AppState, "activities" | "packages" | "sponsorships">, packageId: string, date?: string) {
+  const pk = state.packages.find((p) => p.id === packageId);
+  const act = state.activities.find((a) => a.id === pk?.activityId);
+  if (!pk || !act) return { open: false, spaces: [] as Space[] };
+  if (!pk.takes || pk.takes === "none") return { open: true, spaces: [] as Space[] };
+  const used = spaceUse(state, act.id, date);
+  const free = (x: Space) => (used.get(x.id) ?? 0) < x.count;
+  if (pk.takes === "all") return { open: act.spaces.length > 0 && act.spaces.every((x) => (used.get(x.id) ?? 0) === 0), spaces: [] as Space[] };
+  const spaces = act.spaces.filter((x) => (pk.spaceIds ?? []).includes(x.id) && free(x));
+  return { open: spaces.length > 0, spaces };
 }
 
 function make(ctx: Ctx, id: string, owner: { type: Deliverable["ownerType"]; id: string }, it: PackageItem, reviewerId?: string, participantId?: string): Deliverable {
@@ -118,7 +106,6 @@ function make(ctx: Ctx, id: string, owner: { type: Deliverable["ownerType"]; id:
     label: it.label,
     dueDate: it.dueDate,
     itemKey: it.key,
-    fixtureId: it.fixtureId,
     status: "not_started",
     reviewerId,
     formats: it.formats,
@@ -157,11 +144,10 @@ export function sessionItems(ctx: Ctx, session: Session, nextId: MakeId): Delive
   return out;
 }
 
-/** Tasks a sponsor's package owes: its fixtures' tasks, brand files once per sponsor, POP if tagged. */
+/** Tasks a sponsor's package owes: its own tasks (with the template for their space), brand files once per sponsor, POP if tagged. */
 export function sponsorshipItems(ctx: Ctx, sh: Sponsorship, nextId: MakeId): Deliverable[] {
   const pk = ctx.packages.find((p) => p.id === sh.packageId);
-  const fixtures = new Set(sponsorshipFixtures(pk, sh.option));
-  const items = (pk?.items ?? []).filter((it) => (!it.fixtureId || fixtures.has(it.fixtureId)) && (!it.pop || sh.requiresPop));
+  const items = (pk?.items ?? []).filter((it) => !it.pop || sh.requiresPop);
   const brand = reviewerFor(ctx);
   const sameSponsor = new Set(ctx.sponsorships.filter((x) => x.sponsor === sh.sponsor).map((x) => x.id));
   sameSponsor.add(sh.id);
@@ -172,7 +158,8 @@ export function sponsorshipItems(ctx: Ctx, sh: Sponsorship, nextId: MakeId): Del
       sponsorLevel ? d.sponsorLevel && sameSponsor.has(d.ownerId) && d.type === it.type : d.ownerId === sh.id && d.itemKey === it.key
     );
     if (exists) continue;
-    out.push({ ...make(ctx, nextId(), { type: "sponsorship", id: sh.id }, it, brand), sponsorLevel });
+    const templates = (sh.spaceId && it.spaceTemplates?.[sh.spaceId]) || it.templates;
+    out.push({ ...make(ctx, nextId(), { type: "sponsorship", id: sh.id }, { ...it, templates }, brand), sponsorLevel });
   }
   return out;
 }
