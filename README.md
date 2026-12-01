@@ -14,15 +14,20 @@ Admins:
 - Taylor Quinn: sponsor admin
 - Jordan Reyes, Casey Lin, Riley Brooks: speaker admins for partner, DDN and customer speakers
 
+## How it fits together
+
+Venue, then activity, then fixtures, then packages, then tasks.
+
+- **Activity.** Something that happens at a venue, on its own days and times: Booth theater runs Tue to Thu, 10am to 6pm. Activities are for sponsors, for speakers, or agenda only (Customer Workshop and CAB). An activity can't be deleted while sessions or sponsors are in it.
+- **Fixture.** A physical thing in a sponsor activity, with a quantity. "They supply" means the sponsor sends artwork (with our template), a video loop, or a screen setup (loop, own laptop or Mac mini). "We build" means DDN makes it, with an optional "Messaging and graphics" task first, then a proof.
+- **Package.** What's sold: what's included, which fixtures, and a due date for every task. Options cover versions of a package, like the demo zone half takeover on the left or the right. Packages can't oversell a fixture.
+- **Tasks** come from the package. Every sponsor package adds brand files (once per sponsor) and, for sponsors tagged Requires POP, a POP request and proof of performance.
+
 ## Admin tabs
 
-In the order you'd use them:
-
-- **Agenda.** Each day, grouped by venue (DDN Booth 4211, Convergence, After Dark), in time order. Time blocks like exhibit hall hours list the sponsor packages running in them, and speaker sessions sit alongside. A session's place follows its location. Super admins can edit time blocks.
-- **Sponsors.** The wrap switch for proof of performance sits at the top. One card per sponsor. Each sponsor page: the sponsor and their brand files, a block per package (what's included, then tasks), then proof of performance by package, with the Requires POP switch.
-- **Speakers.** By location, sorted by time, with speaker type. Each speaker has a page with their sessions. Tick Requires POP on a session to add POP.
-- **To chase.** Opens on what needs action: overdue tasks and tasks with DDN.
-- **Admin.** Event setup (the event, locations, default due dates, one Save), packages, people and the activity log.
+- **Agenda.** Each day, by venue, then activity, with Everything, Speakers and Sponsors views. Each activity shows its hours, the sponsors in it (with the option, like "Left") and its sessions. Add a session or a sponsor package from here. Names open the sponsor or speaker page.
+- **All items.** Every task, opening on what needs action: overdue tasks and tasks with DDN.
+- **Setup.** Super admin only for now. Event (with the wrap switch for POP), Activities (times and fixtures), Packages (by activity), People and the Activity log.
 
 ## What sponsors and speakers see
 
@@ -32,18 +37,17 @@ Their tasks show one of four states: To do, With DDN, Done or Overdue. Admins se
 
 ## Tasks
 
-- **Brand files.** Full color logo, white logo, and brand guidelines (upload or link). One task per sponsor, used for all their areas.
+- **Brand files.** Full color logo, white logo, and brand guidelines (upload or link). One task per sponsor, used for all their packages.
 - **Speaker profile.** Name and title, headshot, and company logos in one task. DDN speakers skip the logos.
 - **Presentation.** PowerPoint only.
-- **Demo setup.** The sponsor picks "bring our own laptop" or "play a loop", and tells us who's staffing the station.
+- **Artwork.** Print files back on our template, which downloads from the task.
+- **Screen setup.** Play a loop, bring a laptop, or use our Mac mini.
+- **Video loop.** One loop, like the 3 Compute Cafe TVs.
+- **Messaging and graphics.** What a "we build" fixture should say, plus any graphics.
 - **Proofs.** We post a proof and the sponsor approves it or asks for changes.
-- **Proof of performance.** For sponsors tagged "requires POP" (one per package) and sessions ticked "Requires POP". A POP request before the show, with room for exact slides or wording a partner needs captured. Admins can upload and send POP any time. Sponsors and speakers see it once the event is marked wrapped.
+- **Proof of performance.** A POP request before the show, with room for exact slides or wording. Admins can upload and send POP any time. Sponsors and speakers see it once the event is marked wrapped.
 
-Each task shows its own guidelines.
-
-## Agenda
-
-Sessions in the same location can't overlap. The venue for each location is set in Event setup. The session dialog shows the clash and won't save until it's fixed. Super admins can edit time blocks like the Customer Workshop and CAB.
+Each task shows its own guidelines. Sessions have to fit inside their activity's times, and sessions in the same activity can't overlap.
 
 ## Files
 
@@ -55,13 +59,9 @@ Uploads are checked when they arrive:
 
 Files are kept in the browser (IndexedDB) so they can be opened. Images, video and PDFs preview in place and other files download. People can delete their own files until the task locks or is approved. Admins can delete any file. The sample files in the demo data have nothing to open.
 
-## Packages
-
-A package sets what a sponsor or speaker gets and what they owe. Sponsor admins edit sponsor packages and speaker admins edit speaker packages. Adding a task to a package adds it for everyone already on it. Removing one leaves it in place for them.
-
 ## Seed data
 
-`src/lib/seed.ts`. SC26 activities and venues (Booth 4211, Revel Motor Row, Celeste) with placeholder people and sponsors. Dates move on every reset so the show is about three weeks out and some items are overdue. The speaker guideline PDFs and templates in `public/resources` are samples.
+`src/lib/seed.ts`. SC26 and GTC style activities (demo zone, Pints and Petabytes, Compute Cafe, Partner Promenade, After Dark, booth theater, Lightning Talks) with placeholder people and sponsors. Dates move on every reset so the show is about three weeks out and some items are overdue. The speaker guideline PDFs, templates and the demo zone wrap template in `public/resources` are samples.
 
 ## Run locally
 

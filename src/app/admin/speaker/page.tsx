@@ -14,7 +14,7 @@ function SpeakerDetail() {
   const { state } = useStore();
   const id = useSearchParams().get("id");
   const p = state.participants.find((x) => x.id === id && x.role === "speaker");
-  if (!p) return <p className="text-muted-foreground">Speaker not found. <Link className="underline" href="/admin/speakers/">Back to speakers</Link></p>;
+  if (!p) return <p className="text-muted-foreground">Speaker not found. <Link className="underline" href="/admin/">Back to the agenda</Link></p>;
 
   const items = deliverablesFor(state, p);
   const sessions = state.sessions.filter((s) => s.speakerIds.includes(p.id)).sort((a, b) => (a.date + a.start).localeCompare(b.date + b.start));
@@ -22,8 +22,8 @@ function SpeakerDetail() {
 
   return (
     <>
-      <Link href="/admin/speakers/" className="text-muted-foreground text-sm hover:underline">
-        ← Speakers
+      <Link href="/admin/" className="text-muted-foreground text-sm hover:underline">
+        ← Agenda
       </Link>
       <div className="mt-2">
         <PageHeader

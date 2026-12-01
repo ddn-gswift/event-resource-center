@@ -4,6 +4,7 @@ import { LockIcon } from "lucide-react";
 import { itemsFor, useStore } from "@/lib/store";
 import { ItemRows } from "@/components/item-rows";
 import { Included } from "@/components/included";
+import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { formatDate, isOverdue, isPopUnlocked } from "@/lib/rules";
@@ -29,7 +30,7 @@ export function SponsorSections({
   audience: "admin" | "sponsor";
   subtitle?: React.ReactNode;
 }) {
-  const { state, setRequiresPop } = useStore();
+  const { state, setRequiresPop, removeSponsorship } = useStore();
   const ev = state.events[0];
   const requiresPop = sponsorships.some((s) => s.requiresPop);
   const ids = new Set(sponsorships.map((s) => s.id));
@@ -63,13 +64,28 @@ export function SponsorSections({
             <CardHeader>
               <div className="flex flex-wrap items-start justify-between gap-2">
                 <div>
-                  <CardTitle className="text-xl">{pk?.name ?? act.name}</CardTitle>
+                  <CardTitle className="text-xl">
+                    {pk?.name ?? act.name}
+                    {sh.option ? `, ${sh.option}` : ""}
+                  </CardTitle>
                   <CardDescription className="mt-1">
                     {act.name} · {act.place}
                     {sh.onSiteContact && ` · On site: ${sh.onSiteContact}`}
                   </CardDescription>
                 </div>
-                {audience === "admin" && overdue > 0 && <Badge variant="destructive">{overdue} overdue</Badge>}
+                {audience === "admin" && (
+                  <div className="flex items-center gap-2">
+                    {overdue > 0 && <Badge variant="destructive">{overdue} overdue</Badge>}
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      className="text-muted-foreground"
+                      onClick={() => confirm(`Remove ${pk?.name ?? "this package"} from ${sh.sponsor}? Its tasks go too.`) && removeSponsorship(sh.id)}
+                    >
+                      Remove
+                    </Button>
+                  </div>
+                )}
               </div>
             </CardHeader>
             <CardContent className="space-y-4">

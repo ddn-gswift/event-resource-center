@@ -7,7 +7,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { NativeSelect } from "@/components/ui/native-select";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { describeContent, formatTime, STATUS_LABEL } from "@/lib/rules";
+import { describeContent, formatDate, formatTime, STATUS_LABEL } from "@/lib/rules";
 import type { AppState, Session } from "@/lib/types";
 
 export function toCSV(state: AppState) {
@@ -95,13 +95,17 @@ function SessionForm({ initial, onSave, sessionId }: { initial: Draft; onSave: (
   const speakers = state.participants.filter((p) => p.role === "speaker");
   const set = <K extends keyof Draft>(k: K, v: Draft[K]) => setDraft((d) => ({ ...d, [k]: v }));
   const clash = overlaps(state.sessions, draft, sessionId);
+  // Sessions sit inside the activity's own times (booth theater runs Tue to Thu, 10am to 6pm).
+  const act = state.activities.find((a) => a.id === draft.activityId);
+  const fits = !act || act.schedule.some((b) => b.date === draft.date && b.start <= draft.start && draft.end <= (b.end < b.start ? "24:00" : b.end));
+  const runs = (act?.schedule ?? []).map((b) => `${formatDate(b.date, { weekday: "short", month: "short", day: "numeric" })} ${formatTime(b.start)} to ${formatTime(b.end)}`).join("; ");
 
   return (
         <form
           className="space-y-3"
           onSubmit={(e) => {
             e.preventDefault();
-            if (draft.end <= draft.start || clash.length) return;
+            if (draft.end <= draft.start || clash.length || !fits) return;
             // The place comes from the location, so nobody has to type it.
             onSave({ ...draft, place: state.activities.find((a) => a.id === draft.activityId)?.place ?? draft.place });
           }}
@@ -111,10 +115,10 @@ function SessionForm({ initial, onSave, sessionId }: { initial: Draft; onSave: (
             <Input id="title" required value={draft.title} onChange={(e) => set("title", e.target.value)} />
           </div>
           <div className="space-y-1.5">
-            <Label htmlFor="activity">Location</Label>
+            <Label htmlFor="activity">Activity</Label>
             <NativeSelect id="activity" value={draft.activityId} onChange={(e) => set("activityId", e.target.value)}>
               {state.activities
-                .filter((a) => a.usedBy.includes("Speakers"))
+                .filter((a) => a.usedBy === "Speakers")
                 .map((a) => (
                   <option key={a.id} value={a.id}>
                     {a.name}
@@ -159,13 +163,18 @@ function SessionForm({ initial, onSave, sessionId }: { initial: Draft; onSave: (
             Requires proof of performance
           </label>
           {draft.end <= draft.start && <p className="text-destructive text-sm">The end time needs to be after the start time.</p>}
+          {!fits && draft.end > draft.start && (
+            <p className="text-destructive text-sm">
+              {act?.name} runs {runs || "at no set times yet"}. Pick a time inside those, or change the activity&apos;s times in Setup.
+            </p>
+          )}
           {clash.length > 0 && (
             <p className="text-destructive text-sm">
-              This overlaps {clash.map((c) => `"${c.title}" (${formatTime(c.start)} to ${formatTime(c.end)})`).join(" and ")} in the same location. Change the time or the location.
+              This overlaps {clash.map((c) => `"${c.title}" (${formatTime(c.start)} to ${formatTime(c.end)})`).join(" and ")} in the same activity. Change the time.
             </p>
           )}
           <DialogFooter>
-            <Button type="submit" disabled={draft.speakerIds.length === 0 || draft.end <= draft.start || clash.length > 0}>
+            <Button type="submit" disabled={draft.speakerIds.length === 0 || draft.end <= draft.start || clash.length > 0 || !fits}>
               Save
             </Button>
           </DialogFooter>

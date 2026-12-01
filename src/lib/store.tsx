@@ -2,10 +2,10 @@
 
 import * as React from "react";
 import { buildSeed, STATE_VERSION } from "./seed";
-import { canEditPackage, daysBetween, isComplete, isSuperAdmin, KIT_SLOTS, today } from "./rules";
+import { canEditPackage, isComplete, isSuperAdmin, KIT_SLOTS, today } from "./rules";
 import { clearFiles, deleteFile, putFile } from "./files";
-import { itemsAddedByPackage, POP_ITEMS, sessionItems, sponsorshipItems } from "./generate";
-import type { Activity, AppState, DeadlineKey, Deliverable, EventRecord, KitSlot, PackageTemplate, Participant, ScheduleBlock, Session, Sponsorship, Status, SubmissionContent } from "./types";
+import { inventoryConflicts, itemsAddedByPackage, sessionItems, sponsorshipItems } from "./generate";
+import type { Activity, AppState, Deliverable, EventRecord, KitSlot, PackageTemplate, Participant, Session, Sponsorship, Status, SubmissionContent } from "./types";
 
 // Mock backend. Everything lives in this browser's localStorage. Each action
 // here maps to one future Supabase call (insert, update, storage upload,
@@ -38,7 +38,8 @@ interface Store {
 
   addSession: (s: Omit<Session, "id" | "eventId">) => void;
   updateSession: (id: string, patch: Partial<Session>) => void;
-  addSponsorship: (input: { sponsor: string; packageId: string; contactIds: string[]; extra?: string; requiresPop?: boolean }) => void;
+  addSponsorship: (input: { sponsor: string; packageId: string; contactIds: string[]; extra?: string; requiresPop?: boolean; option?: string }) => { error?: string };
+  removeSponsorship: (id: string) => void;
   setRequiresPop: (sponsor: string, on: boolean) => void;
 
   submit: (deliverableId: string, content: SubmissionContent, note?: string, slot?: KitSlot, file?: File) => void;
@@ -47,12 +48,9 @@ interface Store {
   setWrapped: (wrapped: boolean) => void;
   /** Super admin only: event details, activity locations, agenda blocks. */
   updateEvent: (patch: Partial<Pick<EventRecord, "name" | "venue" | "startDate" | "endDate" | "timezoneLabel">>) => void;
-  updateActivity: (id: string, patch: Partial<Pick<Activity, "name" | "place" | "venue">>) => void;
-  saveBlock: (activityIds: string[], block: ScheduleBlock, previous?: ScheduleBlock) => void;
-  deleteBlock: (activityIds: string[], block: ScheduleBlock) => void;
-  /** Set a default due date by picking the date. Moves every item on that default that nobody changed by hand. */
-  setDefaultDeadline: (key: DeadlineKey, date: string) => void;
-  addActivity: (input: Pick<Activity, "name" | "place" | "usedBy" | "where" | "venue">) => void;
+  saveActivity: (activity: Activity) => void;
+  /** Returns why it can't be deleted, or null when it was. */
+  deleteActivity: (id: string) => string | null;
   deliverPop: (deliverableId: string) => void;
   postProof: (deliverableId: string, content: SubmissionContent, note?: string, file?: File) => void;
   setStatus: (deliverableId: string, status: Status, comment?: string) => void;
@@ -212,7 +210,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         if (before && patch.requiresPop !== undefined && !!patch.requiresPop !== !!before.requiresPop) {
           const after = { ...before, ...patch };
           deliverables = patch.requiresPop
-            ? [...deliverables, ...sessionItems({ ...s, sessions: s.sessions.map((x) => (x.id === id ? after : x)) }, after, () => uid("d"), POP_ITEMS)]
+            ? [...deliverables, ...sessionItems({ ...s, sessions: s.sessions.map((x) => (x.id === id ? after : x)) }, after, () => uid("d"))]
             : deliverables.filter((d) => !(d.ownerId === id && (d.type === "pop_form" || d.type === "pop_report") && d.submissions.length === 0 && d.comments.length === 0));
           s = { ...s, deliverables };
         }
@@ -225,16 +223,30 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         return logEntry({ ...s, sessions: s.sessions.map((x) => (x.id === id ? { ...x, ...patch } : x)) }, `Changed session "${before?.title}"`, undefined, changes);
       });
     },
-    addSponsorship({ sponsor, packageId, contactIds, extra, requiresPop }) {
+    addSponsorship({ sponsor, packageId, contactIds, extra, requiresPop, option }) {
+      const clash = inventoryConflicts(state, packageId, option);
+      if (clash.length) return { error: `Already sold: ${clash.map((f) => f.name).join(", ")}.` };
       update((s) => {
         const pk = s.packages.find((p) => p.id === packageId)!;
-        // A sponsor's POP tag covers all its areas, so a new area follows the existing one.
+        // A sponsor's POP tag covers all its packages, so a new package follows the existing one.
         const existing = s.sponsorships.find((x) => x.sponsor === sponsor);
         const pop = existing ? !!existing.requiresPop : !!requiresPop;
-        // Particulars here are only what's specific to this sponsor. The package's own show above them.
-        const sh: Sponsorship = { id: uid("sh"), eventId: s.events[0].id, activityId: pk.activityId, packageId, sponsor, particulars: extra ? [extra] : [], contactIds, requiresPop: pop };
+        const sh: Sponsorship = { id: uid("sh"), eventId: s.events[0].id, activityId: pk.activityId, packageId, sponsor, option, particulars: extra ? [extra] : [], contactIds, requiresPop: pop };
         const items = sponsorshipItems({ ...s, sponsorships: [...s.sponsorships, sh] }, sh, () => uid("d"));
-        return logEntry({ ...s, sponsorships: [...s.sponsorships, sh], deliverables: [...s.deliverables, ...items] }, `Added sponsorship: ${sponsor}, ${pk.name}`);
+        return logEntry({ ...s, sponsorships: [...s.sponsorships, sh], deliverables: [...s.deliverables, ...items] }, `Added ${sponsor}: ${pk.name}${option ? ` (${option})` : ""}`);
+      });
+      return {};
+    },
+    removeSponsorship(id) {
+      update((s) => {
+        const sh = s.sponsorships.find((x) => x.id === id);
+        const pk = s.packages.find((p) => p.id === sh?.packageId);
+        // Brand files belong to the sponsor; keep them if the sponsor has another package.
+        const others = s.sponsorships.filter((x) => x.sponsor === sh?.sponsor && x.id !== id);
+        const deliverables = s.deliverables
+          .map((d) => (d.ownerId === id && d.sponsorLevel && others.length ? { ...d, ownerId: others[0].id } : d))
+          .filter((d) => d.ownerId !== id);
+        return logEntry({ ...s, sponsorships: s.sponsorships.filter((x) => x.id !== id), deliverables }, `Removed ${sh?.sponsor}: ${pk?.name}`);
       });
     },
     setRequiresPop(sponsor, on) {
@@ -245,7 +257,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         let deliverables = s.deliverables;
         if (on) {
           // A POP request and a POP delivery for each package this sponsor bought.
-          for (const sh of mine) deliverables = [...deliverables, ...sponsorshipItems({ ...s, sponsorships, deliverables }, { ...sh, requiresPop: on }, () => uid("d"), POP_ITEMS)];
+          for (const sh of mine) deliverables = [...deliverables, ...sponsorshipItems({ ...s, sponsorships, deliverables }, { ...sh, requiresPop: on }, () => uid("d"))];
         } else {
           // Remove POP items nobody has touched. Anything with files or comments stays.
           deliverables = deliverables.filter((d) => !(ids.has(d.ownerId) && (d.type === "pop_form" || d.type === "pop_report") && d.submissions.length === 0 && d.comments.length === 0));
@@ -261,8 +273,14 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         const next = { ...s, packages };
         // New items flow to everyone already on this package. Removed items stay where they are.
         const added = itemsAddedByPackage(next, pk, () => uid("d"));
+        // Date changes reach tasks already created from this package, unless someone moved that task by hand.
+        const owners = new Set(pk.kind === "sponsor" ? s.sponsorships.filter((x) => x.packageId === pk.id).map((x) => x.id) : s.sessions.filter((x) => x.activityId === pk.activityId).map((x) => x.id));
+        const moved = s.deliverables.map((d) => {
+          const it = pk.items.find((i) => i.key === d.itemKey);
+          return it && owners.has(d.ownerId) && !d.dueOverridden && d.dueDate !== it.dueDate ? { ...d, dueDate: it.dueDate } : d;
+        });
         return logEntry(
-          { ...next, deliverables: [...s.deliverables, ...added] },
+          { ...next, deliverables: [...moved, ...added] },
           `${exists ? "Edited" : "Created"} package "${pk.name}"`,
           undefined,
           added.length ? `${added.length} new item${added.length === 1 ? "" : "s"} added to existing ${pk.kind === "sponsor" ? "sponsors" : "sessions"}` : undefined
@@ -273,64 +291,24 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       if (!isSuperAdmin(me)) return;
       update((s) => logEntry({ ...s, events: s.events.map((e, i) => (i === 0 ? { ...e, ...patch } : e)) }, "Changed event details", undefined, Object.values(patch).join(", ")));
     },
-    updateActivity(id, patch) {
+    saveActivity(activity) {
       if (!isSuperAdmin(me)) return;
       update((s) => {
-        const before = s.activities.find((a) => a.id === id);
-        return logEntry({ ...s, activities: s.activities.map((a) => (a.id === id ? { ...a, ...patch } : a)) }, `Changed ${before?.name}`, undefined, Object.values(patch).join(", "));
+        const exists = s.activities.some((a) => a.id === activity.id);
+        return logEntry(
+          { ...s, activities: exists ? s.activities.map((a) => (a.id === activity.id ? activity : a)) : [...s.activities, activity] },
+          `${exists ? "Changed" : "Added"} activity "${activity.name}"`
+        );
       });
     },
-    saveBlock(activityIds, block, previous) {
-      if (!isSuperAdmin(me)) return;
-      const same = (b: ScheduleBlock, p: ScheduleBlock) => b.date === p.date && b.start === p.start && b.end === p.end && b.label === p.label;
-      update((s) =>
-        logEntry(
-          {
-            ...s,
-            activities: s.activities.map((a) => {
-              if (!activityIds.includes(a.id)) return a;
-              const rest = (a.schedule ?? []).filter((b) => !(previous && same(b, previous)));
-              return { ...a, schedule: [...rest, block] };
-            }),
-          },
-          previous ? `Changed agenda block "${previous.label}"` : `Added agenda block "${block.label}"`,
-          undefined,
-          `${block.date} ${block.start} to ${block.end}${block.place ? `, ${block.place}` : ""}`
-        )
-      );
-    },
-    deleteBlock(activityIds, block) {
-      if (!isSuperAdmin(me)) return;
-      update((s) =>
-        logEntry(
-          {
-            ...s,
-            activities: s.activities.map((a) =>
-              activityIds.includes(a.id) ? { ...a, schedule: (a.schedule ?? []).filter((b) => !(b.date === block.date && b.start === block.start && b.end === block.end && b.label === block.label)) } : a
-            ),
-          },
-          `Removed agenda block "${block.label}"`
-        )
-      );
-    },
-    setDefaultDeadline(key, date) {
-      if (!isSuperAdmin(me)) return;
-      update((s) => {
-        const ev = s.events[0];
-        const days = key === "pop_delivery" ? daysBetween(ev.endDate, date) : daysBetween(date, ev.startDate);
-        const events = s.events.map((e, i) => (i === 0 ? { ...e, defaultDeadlines: { ...e.defaultDeadlines, [key]: days } } : e));
-        let moved = 0;
-        const deliverables = s.deliverables.map((d) => {
-          if (d.deadline !== key || d.dueOverridden || d.dueDate === date) return d;
-          moved++;
-          return { ...d, dueDate: date };
-        });
-        return logEntry({ ...s, events, deliverables }, `Changed the default ${key.replace("_", " ")} due date`, undefined, `${date}. ${moved} item${moved === 1 ? "" : "s"} moved.`);
-      });
-    },
-    addActivity(input) {
-      if (!isSuperAdmin(me)) return;
-      update((s) => logEntry({ ...s, activities: [...s.activities, { ...input, id: uid("a"), eventId: s.events[0].id, guidelines: [] }] }, `Added location "${input.name}"`, undefined, input.place));
+    deleteActivity(id) {
+      if (!isSuperAdmin(me)) return "Only super admins can delete activities.";
+      const a = state.activities.find((x) => x.id === id);
+      const sessions = state.sessions.filter((x) => x.activityId === id).length;
+      const sponsors = state.sponsorships.filter((x) => x.activityId === id).length;
+      if (sessions || sponsors) return `${a?.name} still has ${[sessions && `${sessions} session${sessions === 1 ? "" : "s"}`, sponsors && `${sponsors} sponsor${sponsors === 1 ? "" : "s"}`].filter(Boolean).join(" and ")}. Move or remove them first.`;
+      update((s) => logEntry({ ...s, activities: s.activities.filter((x) => x.id !== id), packages: s.packages.filter((p) => p.activityId !== id) }, `Deleted activity "${a?.name}"`));
+      return null;
     },
     setWrapped(wrapped) {
       update((s) => logEntry({ ...s, events: s.events.map((e, i) => (i === 0 ? { ...e, wrapped } : e)) }, wrapped ? "Marked the event wrapped. POP delivery open." : "Reopened the event. POP delivery locked."));

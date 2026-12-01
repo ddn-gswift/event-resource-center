@@ -3,200 +3,204 @@
 import * as React from "react";
 import { PlusIcon, Trash2Icon } from "lucide-react";
 import { useStore } from "@/lib/store";
+import { sponsorPackageItems } from "@/lib/generate";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { NativeSelect } from "@/components/ui/native-select";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { KIT_SLOTS, TYPE_INFO } from "@/lib/rules";
-export { canEditPackage } from "@/lib/rules";
-import type { DeadlineKey, DeliverableType, KitSlot, PackageItem, PackageTemplate } from "@/lib/types";
+import { daysBetween } from "@/lib/rules";
+import type { PackageItem, PackageOption, PackageTemplate } from "@/lib/types";
 
-export const DEADLINE_LABEL: Record<DeadlineKey, string> = {
-  print: "Brand files and print",
-  proof: "Proof approvals",
-  speaker_profile: "Speaker profiles",
-  pop: "POP requests",
-  digital: "Loops and demo setup",
-  deck: "Presentations",
-  pop_delivery: "POP delivery (after the show)",
-};
+const uid = (p: string) => `${p}_${Math.random().toString(36).slice(2, 8)}`;
 
-const SPONSOR_TYPES: DeliverableType[] = ["brand_kit", "demo_content", "video_loop", "artwork", "proof", "brand_guidelines", "logo_full", "logo_knockout"];
-const SPEAKER_TYPES: DeliverableType[] = ["profile", "deck", "brand_kit", "headshot", "logo_full", "logo_knockout"];
-const DEFAULT_SLOTS: Partial<Record<DeliverableType, KitSlot[]>> = {
-  brand_kit: ["logo_full", "logo_knockout", "guidelines"],
-  profile: ["headshot", "logo_full", "logo_knockout"],
-};
-const hasSlots = (t: DeliverableType) => t === "brand_kit" || t === "profile";
+/** A new speaker package starts with these tasks. Dates are set here, per package. */
+const SPEAKER_ITEMS: PackageItem[] = [
+  { key: "profile", type: "profile", label: "Speaker profile", dueDate: "", per: "speaker", slots: ["headshot", "logo_full", "logo_knockout"] },
+  { key: "presentation", type: "deck", label: "Presentation", dueDate: "", per: "session" },
+  { key: "pop_request", type: "pop_form", label: "POP request", dueDate: "", per: "session", pop: true },
+  { key: "pop_delivery", type: "pop_report", label: "Proof of performance", dueDate: "", per: "session", pop: true },
+];
 
-function defaultItem(kind: PackageTemplate["kind"]): PackageItem {
-  return kind === "sponsor" ? { type: "video_loop", label: "", deadline: "digital" } : { type: "deck", label: "", deadline: "deck", per: "session" };
-}
-
-export function PackageEditor({ open, onOpenChange, initial, kind }: { open: boolean; onOpenChange: (v: boolean) => void; initial?: PackageTemplate; kind: PackageTemplate["kind"] }) {
+export function PackageEditor({ initial, kind, activityId, onClose }: { initial?: PackageTemplate; kind: PackageTemplate["kind"]; activityId?: string; onClose: () => void }) {
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-3xl">
+    <Dialog open onOpenChange={(v) => !v && onClose()}>
+      <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-3xl">
         <DialogHeader>
           <DialogTitle>{initial ? `Edit ${initial.name}` : `New ${kind} package`}</DialogTitle>
           <DialogDescription>
-            {kind === "sponsor"
-              ? "What the sponsor gets, and their tasks. Sponsors already on this package get any new tasks. Removing an item leaves it in place for them."
-              : "What a speaker gets at this location, and their tasks. Existing sessions get any new tasks. Removing an item leaves it in place for them."}
+            What they get, which fixtures it uses, and a due date for each task. People already on this package get new tasks and the new dates, unless a date was moved by hand.
           </DialogDescription>
         </DialogHeader>
-        <PackageForm initial={initial} kind={kind} onDone={() => onOpenChange(false)} />
+        <PackageForm initial={initial} kind={kind} activityId={activityId} onDone={onClose} />
       </DialogContent>
     </Dialog>
   );
 }
 
-function PackageForm({ initial, kind, onDone }: { initial?: PackageTemplate; kind: PackageTemplate["kind"]; onDone: () => void }) {
+function PackageForm({ initial, kind, activityId: startActivity, onDone }: { initial?: PackageTemplate; kind: PackageTemplate["kind"]; activityId?: string; onDone: () => void }) {
   const { state, savePackage } = useStore();
-  const activities = state.activities.filter((a) => a.usedBy.includes(kind === "sponsor" ? "Sponsors" : "Speakers"));
+  const ev = state.events[0];
+  const activities = state.activities.filter((a) => a.usedBy === (kind === "sponsor" ? "Sponsors" : "Speakers"));
   const [name, setName] = React.useState(initial?.name ?? "");
-  const [activityId, setActivityId] = React.useState(initial?.activityId ?? activities[0]?.id ?? "");
+  const [activityId, setActivityId] = React.useState(initial?.activityId ?? startActivity ?? activities[0]?.id ?? "");
   const [particulars, setParticulars] = React.useState((initial?.particulars ?? []).join("\n"));
-  const [items, setItems] = React.useState<PackageItem[]>(initial?.deliverables ?? [defaultItem(kind)]);
-  const types = kind === "sponsor" ? SPONSOR_TYPES : SPEAKER_TYPES;
-  const clash = kind === "speaker" && state.packages.some((p) => p.kind === "speaker" && p.activityId === activityId && p.id !== initial?.id);
+  const [fixtureIds, setFixtureIds] = React.useState<string[]>(initial?.fixtureIds ?? []);
+  const [optionLabel, setOptionLabel] = React.useState(initial?.optionLabel ?? "Side");
+  const [options, setOptions] = React.useState<PackageOption[]>(initial?.options ?? []);
+  const [items, setItems] = React.useState<PackageItem[]>(initial?.items ?? (kind === "speaker" ? SPEAKER_ITEMS : []));
+  const activity = state.activities.find((a) => a.id === activityId);
 
-  const setItem = (i: number, patch: Partial<PackageItem>) => setItems((xs) => xs.map((x, j) => (j === i ? { ...x, ...patch } : x)));
+  // Sponsor tasks follow the fixtures. Dates and guidelines already set are kept; new tasks start without a date.
+  const allFixtures = [...new Set([...fixtureIds, ...options.flatMap((o) => o.fixtureIds)])];
+  const known = new Set(items.map((i) => i.key));
+  const taskList: PackageItem[] =
+    kind === "speaker" || !activity ? items : sponsorPackageItems(ev, activity, allFixtures, items).map((i) => (known.has(i.key) ? i : { ...i, dueDate: "" }));
+  const setTask = (key: string, patch: Partial<PackageItem>) => {
+    const base = taskList.map((i) => (i.key === key ? { ...i, ...patch } : i));
+    setItems(base);
+  };
+  const toggle = (list: string[], id: string, on: boolean) => (on ? [...list, id] : list.filter((x) => x !== id));
+  const missingDates = taskList.filter((i) => !i.dueDate).length;
 
   return (
     <form
-      className="space-y-4"
+      className="space-y-5"
       onSubmit={(e) => {
         e.preventDefault();
+        if (missingDates) return;
         savePackage({
-          id: initial?.id ?? `pk_${Math.random().toString(36).slice(2, 8)}`,
+          id: initial?.id ?? uid("pk"),
           kind,
           activityId,
           name: name.trim(),
-          particulars: particulars
-            .split("\n")
-            .map((l) => l.trim())
-            .filter(Boolean),
-          deliverables: items
-            .filter((it) => it.label.trim())
-            .map((it) => ({
-              ...it,
-              label: it.label.trim(),
-              slots: hasSlots(it.type) ? (it.slots?.length ? it.slots : DEFAULT_SLOTS[it.type]) : undefined,
-              guidelines: it.guidelines?.map((g) => g.trim()).filter(Boolean).length ? it.guidelines.map((g) => g.trim()).filter(Boolean) : undefined,
-              formats: it.formats?.filter(Boolean).length ? it.formats.filter(Boolean) : undefined,
-            })),
+          particulars: particulars.split("\n").map((s) => s.trim()).filter(Boolean),
+          fixtureIds,
+          options: options.length ? options.filter((o) => o.name.trim()) : undefined,
+          optionLabel: options.length ? optionLabel : undefined,
+          items: taskList.map((i) => ({ ...i, guidelines: i.guidelines?.map((g) => g.trim()).filter(Boolean) })),
         });
         onDone();
       }}
     >
       <div className="grid gap-3 sm:grid-cols-2">
         <div className="space-y-1.5">
-          <Label htmlFor="pk-name">Package name</Label>
-          <Input id="pk-name" required value={name} onChange={(e) => setName(e.target.value)} />
+          <Label htmlFor="pk-name">Name</Label>
+          <Input id="pk-name" required value={name} onChange={(e) => setName(e.target.value)} placeholder={kind === "sponsor" ? "For example: Demo zone, half takeover" : "For example: Booth theater session"} />
         </div>
         <div className="space-y-1.5">
-          <Label htmlFor="pk-activity">Location</Label>
-          <NativeSelect id="pk-activity" value={activityId} onChange={(e) => setActivityId(e.target.value)} disabled={!!initial}>
+          <Label htmlFor="pk-act">Activity</Label>
+          <NativeSelect
+            id="pk-act"
+            value={activityId}
+            disabled={!!initial}
+            onChange={(e) => {
+              setActivityId(e.target.value);
+              setFixtureIds([]);
+              setOptions([]);
+              if (kind === "sponsor") setItems([]);
+            }}
+          >
             {activities.map((a) => (
               <option key={a.id} value={a.id}>
                 {a.name}
               </option>
             ))}
           </NativeSelect>
-          {clash && <p className="text-destructive text-xs">This location already has a speaker package. Edit that one instead.</p>}
         </div>
       </div>
-
       <div className="space-y-1.5">
-        <Label htmlFor="pk-particulars">What&apos;s included, one per line</Label>
-        <Textarea id="pk-particulars" rows={4} value={particulars} onChange={(e) => setParticulars(e.target.value)} />
+        <Label htmlFor="pk-inc">What&apos;s included</Label>
+        <Textarea id="pk-inc" rows={4} value={particulars} onChange={(e) => setParticulars(e.target.value)} placeholder="One per line. This is what they see first." />
       </div>
+
+      {kind === "sponsor" && activity && (
+        <fieldset className="space-y-2">
+          <legend className="text-sm font-medium">Fixtures</legend>
+          {activity.fixtures.length === 0 ? (
+            <p className="text-muted-foreground text-sm">{activity.name} has no fixtures yet. Add them on the activity first.</p>
+          ) : (
+            <div className="grid gap-1 sm:grid-cols-2">
+              {activity.fixtures.map((f) => (
+                <label key={f.id} className="flex items-center gap-2 text-sm">
+                  <input type="checkbox" checked={fixtureIds.includes(f.id)} onChange={(e) => setFixtureIds(toggle(fixtureIds, f.id, e.target.checked))} />
+                  {f.name} <span className="text-muted-foreground text-xs">{f.kind === "supply" ? "they supply" : "we build"}</span>
+                </label>
+              ))}
+            </div>
+          )}
+
+          <div className="space-y-2 pt-2">
+            <p className="text-muted-foreground text-xs">Options are for packages sold in versions, like a half takeover on the left or the right. The sponsor gets the fixtures above plus the ones in the option picked.</p>
+            {options.length > 0 && (
+              <div className="flex items-center gap-2">
+                <Label htmlFor="pk-optlabel" className="shrink-0">
+                  Option name
+                </Label>
+                <Input id="pk-optlabel" className="max-w-40" value={optionLabel} onChange={(e) => setOptionLabel(e.target.value)} />
+              </div>
+            )}
+            {options.map((o, i) => (
+              <div key={i} className="space-y-1 rounded-md border p-3">
+                <div className="flex gap-2">
+                  <Input aria-label="Option" placeholder="Left" value={o.name} onChange={(e) => setOptions(options.map((x, j) => (j === i ? { ...x, name: e.target.value } : x)))} />
+                  <Button type="button" variant="ghost" size="icon" aria-label="Remove option" onClick={() => setOptions(options.filter((_, j) => j !== i))}>
+                    <Trash2Icon />
+                  </Button>
+                </div>
+                <div className="grid gap-1 sm:grid-cols-2">
+                  {activity.fixtures
+                    .filter((f) => !fixtureIds.includes(f.id))
+                    .map((f) => (
+                      <label key={f.id} className="flex items-center gap-2 text-sm">
+                        <input type="checkbox" checked={o.fixtureIds.includes(f.id)} onChange={(e) => setOptions(options.map((x, j) => (j === i ? { ...x, fixtureIds: toggle(x.fixtureIds, f.id, e.target.checked) } : x)))} />
+                        {f.name}
+                      </label>
+                    ))}
+                </div>
+              </div>
+            ))}
+            <Button type="button" variant="outline" size="sm" onClick={() => setOptions([...options, { name: "", fixtureIds: [] }])}>
+              <PlusIcon /> Add option
+            </Button>
+          </div>
+        </fieldset>
+      )}
 
       <fieldset className="space-y-2">
-        <legend className="text-sm font-medium">{kind === "sponsor" ? "Sponsor tasks" : "Speaker tasks"}</legend>
-        <div className="space-y-2">
-          {items.map((it, i) => (
-            <div key={i} className="space-y-2 rounded-md border p-3">
-              <div className="grid gap-2 sm:grid-cols-[1fr_11rem_11rem_auto]">
-                <Input aria-label="Item name" placeholder="Item name, as the participant sees it" value={it.label} onChange={(e) => setItem(i, { label: e.target.value })} />
-                <NativeSelect aria-label="Type" value={it.type} onChange={(e) => setItem(i, { type: e.target.value as DeliverableType })}>
-                  {types.map((t) => (
-                    <option key={t} value={t}>
-                      {TYPE_INFO[t].label}
-                    </option>
-                  ))}
-                </NativeSelect>
-                <NativeSelect aria-label="Due" value={it.deadline} onChange={(e) => setItem(i, { deadline: e.target.value as DeadlineKey })}>
-                  {(Object.keys(DEADLINE_LABEL) as DeadlineKey[]).map((k) => (
-                    <option key={k} value={k}>
-                      Due: {DEADLINE_LABEL[k]}
-                    </option>
-                  ))}
-                </NativeSelect>
-                <Button type="button" variant="ghost" size="icon" aria-label="Remove item" onClick={() => setItems((xs) => xs.filter((_, j) => j !== i))}>
-                  <Trash2Icon />
-                </Button>
+        <legend className="text-sm font-medium">Tasks and due dates</legend>
+        {kind === "sponsor" && <p className="text-muted-foreground text-xs">Brand files and POP come with every sponsor package. The rest follow the fixtures. POP tasks only go to sponsors tagged as needing it.</p>}
+        <ul className="divide-y rounded-md border">
+          {taskList.map((it) => (
+            <li key={it.key} className="space-y-2 p-3">
+              <div className="grid items-center gap-2 sm:grid-cols-[minmax(0,1fr)_11rem_10rem]">
+                <Input aria-label="Task name" value={it.label} onChange={(e) => setTask(it.key, { label: e.target.value })} />
+                <Input type="date" aria-label={`${it.label} due date`} required value={it.dueDate} onChange={(e) => setTask(it.key, { dueDate: e.target.value })} />
+                <span className="text-muted-foreground text-xs">
+                  {!it.dueDate ? "Set a date" : it.type === "pop_report" ? `${daysBetween(ev.endDate, it.dueDate)} days after the show` : `${daysBetween(it.dueDate, ev.startDate)} days before the show`}
+                  {kind === "speaker" && <span className="block">{it.per === "session" ? "Per session" : "Per speaker"}</span>}
+                </span>
               </div>
-              <div className="text-muted-foreground flex flex-wrap items-center gap-x-4 gap-y-1 text-xs">
-                {hasSlots(it.type) &&
-                  (Object.keys(KIT_SLOTS) as KitSlot[]).map((sl) => (
-                    <label key={sl} className="flex items-center gap-1.5">
-                      <input
-                        type="checkbox"
-                        checked={(it.slots ?? DEFAULT_SLOTS[it.type] ?? []).includes(sl)}
-                        onChange={(e) => {
-                          const cur = it.slots ?? DEFAULT_SLOTS[it.type] ?? [];
-                          setItem(i, { slots: e.target.checked ? [...cur, sl] : cur.filter((x) => x !== sl) });
-                        }}
-                      />
-                      {KIT_SLOTS[sl].label}
-                    </label>
-                  ))}
-                {kind === "speaker" && (
-                  <>
-                    <NativeSelect aria-label="Owed by" className="h-7 w-44 text-xs" value={it.per ?? "speaker"} onChange={(e) => setItem(i, { per: e.target.value as PackageItem["per"] })}>
-                      <option value="speaker">Each speaker</option>
-                      <option value="session">Once per session</option>
-                    </NativeSelect>
-                    <label className="flex items-center gap-1.5">
-                      <input type="checkbox" checked={!!it.externalOnly} onChange={(e) => setItem(i, { externalOnly: e.target.checked })} />
-                      Skip for DDN speakers
-                    </label>
-                  </>
-                )}
-                {TYPE_INFO[it.type].formats.length > 0 && !hasSlots(it.type) && (
-                  <label className="flex items-center gap-1.5">
-                    Formats
-                    <Input
-                      className="h-7 w-44 text-xs"
-                      placeholder={TYPE_INFO[it.type].formats.join(", ")}
-                      value={(it.formats ?? []).join(", ")}
-                      onChange={(e) => setItem(i, { formats: e.target.value.split(",").map((x) => x.trim().toLowerCase().replace(/^\./, "")) })}
-                    />
-                  </label>
-                )}
-              </div>
-              <Textarea
-                aria-label="Guidelines for this task"
-                rows={2}
-                className="text-xs"
-                placeholder="Guidelines for this task, one per line. Shown on the task."
-                value={(it.guidelines ?? []).join("\n")}
-                onChange={(e) => setItem(i, { guidelines: e.target.value.split("\n") })}
-              />
-            </div>
+              {it.type !== "pop_form" && it.type !== "pop_report" && (
+                <Textarea
+                  rows={2}
+                  className="text-xs"
+                  aria-label={`${it.label} guidelines`}
+                  placeholder="Guidelines for this task, one per line"
+                  value={(it.guidelines ?? []).join("\n")}
+                  onChange={(e) => setTask(it.key, { guidelines: e.target.value.split("\n") })}
+                />
+              )}
+            </li>
           ))}
-        </div>
-        <Button type="button" variant="outline" size="sm" onClick={() => setItems((xs) => [...xs, defaultItem(kind)])}>
-          <PlusIcon /> Add item
-        </Button>
+          {taskList.length === 0 && <li className="text-muted-foreground p-3 text-sm">Tick a fixture to see its tasks.</li>}
+        </ul>
       </fieldset>
 
       <DialogFooter>
-        <Button type="submit" disabled={!name.trim() || clash}>
+        {missingDates > 0 && <span className="text-destructive mr-auto self-center text-sm">{missingDates} task{missingDates === 1 ? " needs" : "s need"} a date.</span>}
+        <Button type="submit" disabled={missingDates > 0 || !name.trim()}>
           Save package
         </Button>
       </DialogFooter>

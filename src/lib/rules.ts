@@ -46,7 +46,7 @@ export function dueLabel(due: string): string {
 
 export interface TypeInfo {
   label: string;
-  input: "file" | "file_or_link" | "form" | "proof" | "kit" | "pop_delivery" | "demo_choice";
+  input: "file" | "file_or_link" | "form" | "proof" | "kit" | "pop_delivery" | "demo_choice" | "content";
   /** Allowed extensions, lower case, no dot. */
   formats: string[];
   maxBytes: number;
@@ -72,8 +72,15 @@ export const TYPE_INFO: Record<DeliverableType, TypeInfo> = {
     maxBytes: 0,
     rules: "Your name and title as they should appear on screen, plus a headshot and your company logos.",
   },
+  content_brief: {
+    label: "Messaging and graphics",
+    input: "content",
+    formats: ["pdf", "png", "jpg", "jpeg", "svg", "ai", "eps", "psd", "pptx", "docx"],
+    maxBytes: 500 * MB,
+    rules: "The messaging and any graphics we need to build this for you. Your logos come from your brand files.",
+  },
   demo_content: {
-    label: "Demo setup",
+    label: "Screen setup",
     input: "demo_choice",
     formats: ["pptx", "mp4", "mov"],
     maxBytes: 4096 * MB,
@@ -133,11 +140,10 @@ export const TYPE_INFO: Record<DeliverableType, TypeInfo> = {
   },
 };
 
-/** Sponsor admins edit sponsor packages, speaker admins edit speaker packages. "All" admins edit both. */
-export function canEditPackage(me: Participant | null, kind: PackageTemplate["kind"]) {
-  if (me?.role !== "admin") return false;
-  const t = me.adminType ?? "all";
-  return t === "all" || (t === "sponsors" && kind === "sponsor") || (t === "speakers" && kind === "speaker");
+/** Setup (activities, fixtures, packages) is super admin only for now. */
+export function canEditPackage(me: Participant | null, kind?: PackageTemplate["kind"]) {
+  void kind;
+  return isSuperAdmin(me);
 }
 
 /** Super admins (sponsors and speakers) can change event times and locations. */
@@ -185,6 +191,7 @@ export function isComplete(d: Pick<Deliverable, "type" | "slots" | "submissions"
     const k = kitProgress(d);
     return k.filled === k.total;
   }
+  if (d.type === "content_brief") return own.some((s) => s.content.kind === "form");
   if (d.type === "demo_content") {
     const c = demoChoice(d);
     return c === "laptop" || (c === "loop" && own.some((s) => s.content.kind !== "form"));

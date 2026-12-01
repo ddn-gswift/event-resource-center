@@ -3,7 +3,7 @@
 import * as React from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { AlertCircleIcon, CheckCircle2Icon, FileIcon, LockIcon, SendIcon } from "lucide-react";
+import { AlertCircleIcon, CheckCircle2Icon, DownloadIcon, FileIcon, LockIcon, SendIcon } from "lucide-react";
 import { deliverablesFor, ownerLabel, personName, useStore } from "@/lib/store";
 import { RequireRole } from "@/components/app-shell";
 import { DueText, StatusBadge } from "@/components/status";
@@ -191,6 +191,49 @@ function FormInput({ d, viewer, onAccepted, compact }: { d: Deliverable; viewer:
 }
 
 // ---------- Blocks per item kind ----------
+
+/** "We build" fixtures: the sponsor tells us the messaging and sends any graphics. We build it and post a proof. */
+function ContentBlock({ d, canSubmit, canDelete }: { d: Deliverable; canSubmit: boolean; canDelete: (s: Submission) => boolean }) {
+  const store = useStore();
+  const forms = d.submissions.filter((s) => s.content.kind === "form");
+  const last = forms[forms.length - 1];
+  const files = d.submissions.filter((s) => !s.isProof && s.content.kind !== "form");
+  const [text, setText] = React.useState(last?.content.kind === "form" ? last.content.fields.Messaging ?? "" : "");
+  const [saved, setSaved] = React.useState(false);
+  return (
+    <div className="space-y-4">
+      {canSubmit ? (
+        <form
+          className="space-y-2"
+          onSubmit={(e) => {
+            e.preventDefault();
+            store.submit(d.id, { kind: "form", fields: { Messaging: text.trim() } });
+            setSaved(true);
+            setTimeout(() => setSaved(false), 2000);
+          }}
+        >
+          <Label htmlFor="messaging">Messaging</Label>
+          <Textarea id="messaging" rows={4} required value={text} onChange={(e) => setText(e.target.value)} placeholder="Headline, any lines you want on it, and anything we should show or avoid." />
+          <Button type="submit" variant={last ? "outline" : "default"}>
+            {saved ? "Saved" : last ? "Save changes" : "Save"}
+          </Button>
+        </form>
+      ) : last?.content.kind === "form" ? (
+        <div className="text-sm">
+          <p className="font-medium">Messaging</p>
+          <p className="whitespace-pre-wrap">{last.content.fields.Messaging}</p>
+        </div>
+      ) : (
+        <p className="text-muted-foreground text-sm">No messaging yet.</p>
+      )}
+      <div className="space-y-2">
+        <p className="text-sm font-medium">Graphics (optional)</p>
+        <FileList subs={files} canDelete={canDelete} onDelete={(s) => store.deleteSubmission(d.id, s.id)} />
+        {canSubmit && <FileOrLink checkAs={d.type} formats={d.formats} deliverableId={d.id} hasFile={files.length > 0} onAccepted={(c, f) => store.submit(d.id, c, undefined, undefined, f)} />}
+      </div>
+    </div>
+  );
+}
 
 /** Kit items: several files as one task, one slot each. Speaker profiles add name and title on top. */
 function KitBlock({ d, me, canSubmit, canDelete }: { d: Deliverable; me: Participant; canSubmit: boolean; canDelete: (s: Submission) => boolean }) {
@@ -499,7 +542,9 @@ function ItemView() {
         ? "Files from the show"
         : info.input === "demo_choice"
           ? "How you'll run the demo"
-          : info.input === "kit"
+          : info.input === "content"
+            ? "What should it say?"
+            : info.input === "kit"
             ? d.type === "profile"
               ? "Your details"
               : "Files"
@@ -584,6 +629,17 @@ function ItemView() {
                 </Alert>
               )}
 
+              {d.templates?.length ? (
+                <div className="space-y-1">
+                  <p className="text-sm font-medium">Start from our template</p>
+                  {d.templates.map((t) => (
+                    <a key={t.href + t.label} href={t.href} download className="flex items-center gap-2 text-sm underline">
+                      <DownloadIcon className="size-4" /> {t.label}
+                    </a>
+                  ))}
+                </div>
+              ) : null}
+              {info.input === "content" && <ContentBlock d={d} canSubmit={canSubmit} canDelete={canDelete} />}
               {info.input === "kit" && <KitBlock d={d} me={me} canSubmit={canSubmit} canDelete={canDelete} />}
               {info.input === "demo_choice" && <DemoBlock d={d} canSubmit={canSubmit} canDelete={canDelete} />}
               {info.input === "proof" && <ProofBlock d={d} isAdmin={isAdmin} />}

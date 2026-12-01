@@ -1,11 +1,15 @@
-// Data model, mirroring the brief: Event, Activity, Participant, Session,
-// Sponsorship, Deliverable, Activity log. Kept Supabase-shaped (flat rows,
-// string ids, foreign keys by id) so the mock store can be swapped for
-// Postgres tables later without reshaping the UI.
+// Data model. Kept Supabase-shaped (flat rows, string ids, foreign keys by id)
+// so the mock store can be swapped for Postgres tables later.
+//
+// Venue -> Activity -> Fixtures -> Packages -> Tasks
+// A venue is a place (DDN Booth 4211). An activity happens at a venue (Demo zone,
+// Pints and Petabytes) and has its own times. Fixtures are what's physically there
+// to brand or play content on. A package is what's sold: a set of fixtures plus
+// what's included. Each task in a package has its own due date.
 
 export type Role = "speaker" | "sponsor_contact" | "admin";
 
-/** Which side an admin runs. Decides which packages they can edit. */
+/** Which side an admin runs. Only "all" (super admin) can change Setup. */
 export type AdminType = "all" | "sponsors" | "speakers";
 
 /** Speaker groups, each with an owner who reviews their presentations. */
@@ -14,6 +18,7 @@ export type SpeakerGroup = "partner" | "ddn" | "customer";
 export type DeliverableType =
   | "brand_kit"
   | "demo_content"
+  | "content_brief"
   | "profile"
   | "logo_full"
   | "logo_knockout"
@@ -26,7 +31,7 @@ export type DeliverableType =
   | "pop_form"
   | "pop_report";
 
-/** Slots inside a brand kit item: logos and guidelines arrive together as one task. */
+/** Slots inside a kit item: several files arrive together as one task. */
 export type KitSlot = "headshot" | "logo_full" | "logo_knockout" | "guidelines";
 
 export type Status =
@@ -47,40 +52,52 @@ export interface EventRecord {
   startDate: string;
   endDate: string;
   timezoneLabel: string;
-  /** Default due date offsets, in days before startDate. Except pop_delivery: days after endDate. */
-  defaultDeadlines: Record<"print" | "proof" | "speaker_profile" | "pop" | "digital" | "deck" | "pop_delivery", number>;
-  /** Set by an admin when the show is over. Opens POP delivery before the end date passes. */
+  /** Set by an admin when the show is over. Lets sponsors and speakers see their POP. */
   wrapped?: boolean;
   note?: string;
 }
 
-/** A time block on the agenda: show hours, a reception, a workshop. */
+/** One stretch of time an activity runs. Multi-day activities have one per day. */
 export interface ScheduleBlock {
-  id?: string;
   date: string;
   start: string;
   end: string;
-  label: string;
-  /** Overrides the activity's location for this block. */
-  place?: string;
-  /** Don't list the activity's sponsors on this block (the CAB isn't sponsored). */
-  noSponsors?: boolean;
+  label?: string;
+}
+
+/** Something physical at an activity that a sponsor brands or plays content on. */
+export interface Fixture {
+  id: string;
+  name: string;
+  /** "supply": the sponsor sends the file or brings the kit. "build": DDN makes it, the sponsor approves a proof. */
+  kind: "supply" | "build";
+  /** For supply fixtures: what they send. */
+  supplies?: "artwork" | "loop" | "screen";
+  /** For build fixtures: ask for messaging and graphics before we build. */
+  needsContent?: boolean;
+  /** How many sponsors it can be sold to (12 Promenade tables, 1 LED Column). */
+  quantity: number;
+  formats?: string[];
+  guidelines?: string[];
+  /** Template downloads for the sponsor, like the wrap artwork template. */
+  templates?: { label: string; href: string }[];
 }
 
 export interface Activity {
   id: string;
   eventId: string;
   name: string;
-  where: "Booth" | "Off floor";
-  /** Groups locations on the agenda, like DDN Booth 4211 or Convergence. */
-  venue?: string;
+  /** Groups activities on the agenda, like DDN Booth 4211 or Convergence. */
+  venue: string;
+  /** Where inside the venue. */
   place: string;
-  usedBy: string;
-  /** Speaker guidelines, shown in a popup with the downloads below. Sponsor guidance lives on each task. */
+  /** Who it's for. "Other" is on the agenda only (the CAB, the gala). */
+  usedBy: "Speakers" | "Sponsors" | "Other";
+  schedule: ScheduleBlock[];
+  fixtures: Fixture[];
+  /** Speaker activities: guidelines in a popup, with downloads. */
   guidelines: string[];
   resources?: { label: string; href: string; kind: "pdf" | "pptx" | "png" }[];
-  /** Time blocks for the agenda (show hours, receptions). Sessions add their own times. */
-  schedule?: ScheduleBlock[];
 }
 
 export interface Participant {
@@ -91,8 +108,8 @@ export interface Participant {
   email: string;
   role: Role;
   group?: SpeakerGroup;
-  /** Admins only: which speaker group they own, or schedule owner. */
-  owns?: SpeakerGroup | "schedule" | "brand";
+  /** Admins only: which speaker group they own, or brand. */
+  owns?: SpeakerGroup | "brand";
   adminType?: AdminType;
 }
 
@@ -106,36 +123,49 @@ export interface Session {
   end: string;
   place: string;
   speakerIds: string[];
-  /** This speaker slot needs proof of performance (photos, recording) sent after the show. */
+  /** This speaker slot needs proof of performance sent after the show. */
   requiresPop?: boolean;
 }
 
-export type DeadlineKey = keyof EventRecord["defaultDeadlines"];
-
+/** One task in a package. Generated from fixtures for sponsors; fixed for speakers. */
 export interface PackageItem {
+  /** Stable key, so date changes in the package reach tasks already created from it. */
+  key: string;
   type: DeliverableType;
   label: string;
-  deadline: DeadlineKey;
+  dueDate: string;
+  fixtureId?: string;
   formats?: string[];
-  note?: string;
-  /** Speaker packages: owed by each speaker (profile, headshot) or once per session (deck). */
+  /** Speaker packages: owed by each speaker or once per session. */
   per?: "speaker" | "session";
-  /** Speaker packages: skip for DDN speakers (company logos). */
+  /** Skip for DDN speakers (company logos). */
   externalOnly?: boolean;
-  /** Brand kit items: which files it asks for. */
   slots?: KitSlot[];
-  /** Guidance for this task only, shown on the task. */
   guidelines?: string[];
+  templates?: { label: string; href: string }[];
+  /** Only created when the sponsor or session requires POP. */
+  pop?: boolean;
 }
 
-/** What a sponsor gets and owes, or what a speaker owes, for one activity. */
+/** A choice made when the sponsor is added, like which side of the demo zone. */
+export interface PackageOption {
+  name: string;
+  fixtureIds: string[];
+}
+
 export interface PackageTemplate {
   id: string;
   kind: "sponsor" | "speaker";
   activityId: string;
   name: string;
+  /** What's included. */
   particulars: string[];
-  deliverables: PackageItem[];
+  /** Fixtures every sponsor on this package gets. */
+  fixtureIds: string[];
+  /** Pick one of these when adding the sponsor (Left or Right). */
+  options?: PackageOption[];
+  optionLabel?: string;
+  items: PackageItem[];
 }
 
 export interface Sponsorship {
@@ -144,10 +174,12 @@ export interface Sponsorship {
   activityId: string;
   packageId: string;
   sponsor: string;
+  /** The option picked, like "Left". */
+  option?: string;
   particulars: string[];
   contactIds: string[];
   onSiteContact?: string;
-  /** The sponsor wants proof of performance. Set per sponsor, stored on each of its sponsorships. */
+  /** The sponsor wants proof of performance. Set per sponsor, stored on each of its packages. */
   requiresPop?: boolean;
 }
 
@@ -171,13 +203,12 @@ export type SubmissionContent = FileMeta | LinkMeta | FormMeta;
 
 export interface Submission {
   id: string;
-  at: string; // ISO
-  by: string; // participant id
+  at: string;
+  by: string;
   content: SubmissionContent;
-  /** For proofs: posted by an admin. */
+  /** Posted by DDN (a proof). */
   isProof?: boolean;
   note?: string;
-  /** Brand kit items: which slot this file fills. */
   slot?: KitSlot;
 }
 
@@ -193,25 +224,25 @@ export interface Deliverable {
   eventId: string;
   ownerType: "session" | "sponsorship";
   ownerId: string;
-  /** Per-person items (profile, headshot, speaker logo). Empty for shared items like a session deck. */
   participantId?: string;
   type: DeliverableType;
   label: string;
-  dueDate: string; // YYYY-MM-DD
-  /** Which default deadline this came from, so changing the default can move it. */
-  deadline?: DeadlineKey;
-  /** Set when an admin picks a due date by hand. Default changes then leave it alone. */
+  dueDate: string;
+  /** The package task it came from. */
+  itemKey?: string;
+  fixtureId?: string;
+  /** Set when an admin moves this one task's date. Package date changes then leave it alone. */
   dueOverridden?: boolean;
   status: Status;
   reviewerId?: string;
   formats?: string[];
   note?: string;
   reopened?: boolean;
-  /** Sponsor-wide brand files (logos, guidelines): asked once per sponsor, used for every area. */
+  /** Brand files: asked once per sponsor, used for every package. */
   sponsorLevel?: boolean;
-  /** Brand kit items: the files it asks for. */
   slots?: KitSlot[];
   guidelines?: string[];
+  templates?: { label: string; href: string }[];
   submissions: Submission[];
   comments: Comment[];
 }

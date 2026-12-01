@@ -12,13 +12,13 @@ import { Card } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { addDays, canEditPackage, daysBetween, formatDateTime, isOverdue, isSuperAdmin, KIT_SLOTS, nextMove } from "@/lib/rules";
-import { NativeSelect } from "@/components/ui/native-select";
+import { canEditPackage, daysBetween, formatDate, formatDateTime, formatTime, isOverdue, isSuperAdmin, nextMove } from "@/lib/rules";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { DEADLINE_LABEL, PackageEditor } from "@/components/package-editor";
+import { PackageEditor } from "@/components/package-editor";
+import { ActivityEditor } from "@/components/activity-editor";
 import { Included } from "@/components/included";
-import type { DeadlineKey, PackageTemplate, Role } from "@/lib/types";
+import type { Activity, PackageTemplate, Role } from "@/lib/types";
 
 function Directory() {
   const store = useStore();
@@ -164,140 +164,173 @@ function ActivityLog() {
   );
 }
 
+
+/** Packages by activity. Super admins edit. */
 function Packages() {
   const { state, me } = useStore();
   const ev = state.events[0];
-  const [editing, setEditing] = React.useState<{ kind: PackageTemplate["kind"]; pk?: PackageTemplate } | null>(null);
-  const adminType = me?.adminType ?? "all";
-  const kinds: { kind: PackageTemplate["kind"]; title: string; who: string }[] = [
-    { kind: "sponsor", title: "Sponsor packages", who: "sponsor admins" },
-    { kind: "speaker", title: "Speaker packages", who: "speaker admins" },
-  ];
+  const can = canEditPackage(me);
+  const [editing, setEditing] = React.useState<{ kind: PackageTemplate["kind"]; pk?: PackageTemplate; activityId?: string } | null>(null);
+  const acts = state.activities.filter((a) => a.usedBy !== "Other");
   return (
     <div className="space-y-8">
-      <p className="text-muted-foreground text-sm">
-        You&apos;re a{adminType === "all" ? "n admin for sponsors and speakers" : adminType === "sponsors" ? " sponsor admin" : " speaker admin"}, so you can edit{" "}
-        {adminType === "all" ? "both kinds of package" : adminType === "sponsors" ? "sponsor packages" : "speaker packages"}.
-      </p>
-      {kinds.map(({ kind, title, who }) => {
-        const editable = canEditPackage(me, kind);
+      {!can && <p className="text-muted-foreground text-sm">Only super admins can change packages for now.</p>}
+      {acts.map((a) => {
+        const kind: PackageTemplate["kind"] = a.usedBy === "Sponsors" ? "sponsor" : "speaker";
+        const pks = state.packages.filter((p) => p.activityId === a.id);
         return (
-          <section key={kind}>
-            <div className="mb-3 flex items-center justify-between gap-2">
+          <section key={a.id} className="space-y-3">
+            <div className="flex items-center justify-between gap-2">
               <h2 className="font-semibold">
-                {title}
-                {!editable && <span className="text-muted-foreground ml-2 text-xs font-normal">Read only. Edited by {who}.</span>}
+                {a.name} <span className="text-muted-foreground text-sm font-normal">{a.venue}</span>
               </h2>
-              {editable && (
-                <Button variant="outline" size="sm" onClick={() => setEditing({ kind })}>
-                  <PlusIcon /> New {kind} package
+              {can && (kind === "sponsor" || pks.length === 0) && (
+                <Button variant="outline" size="sm" onClick={() => setEditing({ kind, activityId: a.id })}>
+                  <PlusIcon /> New package
                 </Button>
               )}
             </div>
-            <div className="space-y-4">
-              {state.packages
-                .filter((pk) => pk.kind === kind)
-                .map((pk) => {
-                  const users = kind === "sponsor" ? state.sponsorships.filter((s) => s.packageId === pk.id).length : state.sessions.filter((s) => s.activityId === pk.activityId).length;
-                  return (
-                    <Card key={pk.id} className="gap-3 px-6">
-                      <div className="flex items-start justify-between gap-2">
-                        <div>
-                          <p className="font-semibold">{pk.name}</p>
-                          <p className="text-muted-foreground text-sm">
-                            {state.activities.find((a) => a.id === pk.activityId)?.name} · used by {users} {kind === "sponsor" ? "sponsor" : "session"}
-                            {users === 1 ? "" : "s"}
-                          </p>
-                        </div>
-                        {editable && (
-                          <Button variant="ghost" size="sm" onClick={() => setEditing({ kind, pk })}>
-                            Edit
-                          </Button>
-                        )}
-                      </div>
-                      <Included items={pk.particulars} />
-                      <p className="text-muted-foreground text-xs font-semibold tracking-wide uppercase">Tasks</p>
-                      <ul className="text-sm">
-                        {pk.deliverables.map((d) => (
-                          <li key={d.label} className="flex justify-between gap-2 border-t py-1.5">
-                            <span>
-                              {d.label}
-                              {d.slots && <span className="text-muted-foreground text-xs"> ({d.slots.map((sl) => KIT_SLOTS[sl].label.toLowerCase()).join(", ")})</span>}
-                            </span>
-                            <span className="text-muted-foreground text-right text-xs whitespace-nowrap">
-                              {d.deadline === "pop_delivery" ? `${ev.defaultDeadlines.pop_delivery} days after show` : `${ev.defaultDeadlines[d.deadline]} days before show`}
-                              {kind === "speaker" && <span className="block">{d.per === "session" ? "per session" : d.externalOnly ? "per speaker, outside DDN only" : "per speaker"}</span>}
-                            </span>
-                          </li>
-                        ))}
-                      </ul>
-                    </Card>
-                  );
-                })}
-            </div>
+            {pks.length === 0 && <p className="text-muted-foreground text-sm">No packages yet.</p>}
+            {pks.map((pk) => {
+              const sold = state.sponsorships.filter((s) => s.packageId === pk.id);
+              const users = kind === "sponsor" ? sold.length : state.sessions.filter((s) => s.activityId === a.id).length;
+              const fx = (ids: string[]) => ids.map((id) => a.fixtures.find((f) => f.id === id)?.name).filter(Boolean).join(", ");
+              return (
+                <Card key={pk.id} className="gap-3 px-6">
+                  <div className="flex items-start justify-between gap-2">
+                    <div>
+                      <p className="font-semibold">{pk.name}</p>
+                      <p className="text-muted-foreground text-sm">
+                        {kind === "sponsor" ? `Sold to ${users}` : `${users} session${users === 1 ? "" : "s"}`}
+                        {kind === "sponsor" && sold.length > 0 && `: ${sold.map((s) => s.sponsor + (s.option ? ` (${s.option})` : "")).join(", ")}`}
+                      </p>
+                    </div>
+                    {can && (
+                      <Button variant="ghost" size="sm" onClick={() => setEditing({ kind, pk })}>
+                        Edit
+                      </Button>
+                    )}
+                  </div>
+                  <Included items={pk.particulars} />
+                  {kind === "sponsor" && (
+                    <p className="text-sm">
+                      <span className="text-muted-foreground">Fixtures: </span>
+                      {[fx(pk.fixtureIds), ...(pk.options ?? []).map((o) => `${pk.optionLabel ?? "Option"} ${o.name}: ${fx(o.fixtureIds)}`)].filter(Boolean).join("; ")}
+                    </p>
+                  )}
+                  <ul className="text-sm">
+                    {pk.items.map((it) => (
+                      <li key={it.key} className="grid gap-2 border-t py-1.5 sm:grid-cols-[minmax(0,1fr)_9rem_11rem]">
+                        <span>
+                          {it.label}
+                          {it.pop && <span className="text-muted-foreground text-xs"> (if POP)</span>}
+                        </span>
+                        <span>{formatDate(it.dueDate, { month: "short", day: "numeric" })}</span>
+                        <span className="text-muted-foreground text-xs">
+                          {it.type === "pop_report" ? `${daysBetween(ev.endDate, it.dueDate)} days after the show` : `${daysBetween(it.dueDate, ev.startDate)} days before the show`}
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                </Card>
+              );
+            })}
           </section>
         );
       })}
-      {editing && <PackageEditor key={editing.pk?.id ?? editing.kind} open onOpenChange={(v) => !v && setEditing(null)} initial={editing.pk} kind={editing.kind} />}
+      {editing && <PackageEditor initial={editing.pk} kind={editing.kind} activityId={editing.activityId} onClose={() => setEditing(null)} />}
     </div>
   );
 }
 
-type LocationRow = { id?: string; name: string; place: string; venue: string; usedBy: string; where: "Booth" | "Off floor" };
+/** Activities: where each one is, when it runs, and its fixtures. */
+function Activities() {
+  const { state, me } = useStore();
+  const can = isSuperAdmin(me);
+  const [editing, setEditing] = React.useState<{ a?: Activity } | null>(null);
+  const venues = [...new Set(state.activities.map((a) => a.venue))];
+  return (
+    <div className="space-y-6">
+      <div className="flex items-center justify-between gap-2">
+        <p className="text-muted-foreground text-sm">Each activity happens at a venue, on its own days and times. Sponsor activities list the fixtures that can be sold.</p>
+        {can && (
+          <Button variant="outline" size="sm" onClick={() => setEditing({})}>
+            <PlusIcon /> Add activity
+          </Button>
+        )}
+      </div>
+      {venues.map((v) => (
+        <section key={v} className="space-y-2">
+          <p className="text-muted-foreground text-xs font-semibold tracking-wide uppercase">{v}</p>
+          {state.activities
+            .filter((a) => a.venue === v)
+            .map((a) => (
+              <Card key={a.id} className="gap-2 px-6">
+                <div className="flex items-start justify-between gap-2">
+                  <div>
+                    <p className="font-semibold">
+                      {a.name} <span className="text-muted-foreground text-sm font-normal">{a.place}</span>
+                    </p>
+                    <p className="text-muted-foreground text-sm">
+                      {a.usedBy === "Other" ? "Agenda only" : `For ${a.usedBy.toLowerCase()}`} ·{" "}
+                      {a.schedule.map((b) => `${formatDate(b.date, { weekday: "short" })} ${formatTime(b.start)} to ${formatTime(b.end)}`).join(", ") || "No times set"}
+                    </p>
+                  </div>
+                  {can && (
+                    <Button variant="ghost" size="sm" onClick={() => setEditing({ a })}>
+                      Edit
+                    </Button>
+                  )}
+                </div>
+                {a.fixtures.length > 0 && (
+                  <ul className="text-sm">
+                    {a.fixtures.map((f) => (
+                      <li key={f.id} className="grid gap-2 border-t py-1.5 sm:grid-cols-[minmax(0,1fr)_14rem_6rem]">
+                        <span>{f.name}</span>
+                        <span className="text-muted-foreground">
+                          {f.kind === "build" ? `We build${f.needsContent ? ", needs messaging and graphics" : ""}` : `They supply ${f.supplies === "screen" ? "a screen setup" : f.supplies === "loop" ? "a video loop" : "artwork"}`}
+                        </span>
+                        <span className="text-muted-foreground">x {f.quantity}</span>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </Card>
+            ))}
+        </section>
+      ))}
+      {editing && <ActivityEditor key={editing.a?.id ?? "new"} initial={editing.a} onClose={() => setEditing(null)} />}
+    </div>
+  );
+}
 
-/**
- * Event setup, in the order you'd set it up: the event, its locations, then default due dates.
- * One Save. Super admins edit; everyone else reads.
- */
+/** The event itself. Super admins edit. */
 function EventSetup() {
-  const { state, me, updateEvent, updateActivity, addActivity, setDefaultDeadline } = useStore();
+  const { state, me, updateEvent, setWrapped } = useStore();
   const ev = state.events[0];
   const can = isSuperAdmin(me);
-  const keys = Object.keys(DEADLINE_LABEL) as DeadlineKey[];
-  const dateFor = (k: DeadlineKey) => (k === "pop_delivery" ? addDays(ev.endDate, ev.defaultDeadlines[k]) : addDays(ev.startDate, -ev.defaultDeadlines[k]));
-
   const [f, setF] = React.useState({ name: ev.name, venue: ev.venue, startDate: ev.startDate, endDate: ev.endDate, timezoneLabel: ev.timezoneLabel });
-  const [rows, setRows] = React.useState<LocationRow[]>(state.activities.map((a) => ({ id: a.id, name: a.name, place: a.place, venue: a.venue ?? "", usedBy: a.usedBy, where: a.where })));
-  const [dates, setDates] = React.useState(Object.fromEntries(keys.map((k) => [k, dateFor(k)])) as Record<DeadlineKey, string>);
   const [saved, setSaved] = React.useState(false);
-
-  const daysText = (k: DeadlineKey) => {
-    const d = k === "pop_delivery" ? daysBetween(f.endDate, dates[k]) : daysBetween(dates[k], f.startDate);
-    return k === "pop_delivery" ? `${d} days after the show` : `${d} days before the show`;
-  };
-
-  const save = () => {
-    updateEvent(f);
-    for (const r of rows) {
-      const a = state.activities.find((x) => x.id === r.id);
-      if (a && (a.place !== r.place || a.name !== r.name || (a.venue ?? "") !== r.venue)) updateActivity(a.id, { name: r.name, place: r.place, venue: r.venue.trim() || undefined });
-      if (!r.id && r.name.trim() && r.place.trim()) addActivity({ name: r.name.trim(), place: r.place.trim(), venue: r.venue.trim() || undefined, usedBy: r.usedBy, where: r.where });
-    }
-    for (const k of keys) if (dates[k] !== dateFor(k)) setDefaultDeadline(k, dates[k]);
-    setRows((rs) => rs.filter((r) => r.id || (r.name.trim() && r.place.trim())));
-    setSaved(true);
-    setTimeout(() => setSaved(false), 2000);
-  };
-
   return (
     <form
       className="space-y-4"
       onSubmit={(e) => {
         e.preventDefault();
-        save();
+        updateEvent(f);
+        setSaved(true);
+        setTimeout(() => setSaved(false), 2000);
       }}
     >
-      {!can && <p className="text-muted-foreground text-sm">Only super admins can change the event setup.</p>}
+      {!can && <p className="text-muted-foreground text-sm">Only super admins can change the event.</p>}
       <fieldset disabled={!can} className="space-y-4">
         <Card className="gap-4 px-6">
-          <p className="font-semibold">1. The event</p>
           <div className="grid gap-3 sm:grid-cols-2">
             <div className="space-y-1.5">
               <Label htmlFor="ev-name">Name</Label>
               <Input id="ev-name" required value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} />
             </div>
             <div className="space-y-1.5">
-              <Label htmlFor="ev-venue">Venue</Label>
+              <Label htmlFor="ev-venue">Main venue</Label>
               <Input id="ev-venue" required value={f.venue} onChange={(e) => setF({ ...f, venue: e.target.value })} />
             </div>
           </div>
@@ -315,68 +348,20 @@ function EventSetup() {
               <Input id="ev-tz" required value={f.timezoneLabel} onChange={(e) => setF({ ...f, timezoneLabel: e.target.value })} />
             </div>
           </div>
-          <p className="text-muted-foreground text-xs">Changing the show dates doesn&apos;t move sessions. Move those on the Agenda.</p>
-        </Card>
-
-        <Card className="gap-3 px-6">
-          <p className="font-semibold">2. Locations</p>
-          <p className="text-muted-foreground text-sm">The venue groups locations on the Agenda, like everything in DDN Booth 4211 or at Convergence.</p>
-          <div className="text-muted-foreground hidden gap-2 text-xs sm:grid sm:grid-cols-[11rem_1fr_11rem_9rem]">
-            <span>Name</span>
-            <span>Where</span>
-            <span>Venue</span>
-            <span>Used by</span>
-          </div>
-          <datalist id="venues">
-            {[...new Set(rows.map((r) => r.venue).filter(Boolean))].map((v) => (
-              <option key={v} value={v} />
-            ))}
-          </datalist>
-          {rows.map((r, i) => (
-            <div key={r.id ?? `new${i}`} className="grid gap-2 sm:grid-cols-[11rem_1fr_11rem_9rem]">
-              <Input aria-label="Location name" value={r.name} placeholder="Name" onChange={(e) => setRows(rows.map((x, j) => (j === i ? { ...x, name: e.target.value } : x)))} />
-              <Input aria-label="Where" value={r.place} placeholder="Where, like Booth 4211, back wall" onChange={(e) => setRows(rows.map((x, j) => (j === i ? { ...x, place: e.target.value } : x)))} />
-              <Input aria-label="Venue" list="venues" value={r.venue} placeholder="Venue" onChange={(e) => setRows(rows.map((x, j) => (j === i ? { ...x, venue: e.target.value } : x)))} />
-              <NativeSelect aria-label="Used by" value={r.usedBy} disabled={!!r.id} onChange={(e) => setRows(rows.map((x, j) => (j === i ? { ...x, usedBy: e.target.value } : x)))}>
-                <option value="Speakers">Speakers</option>
-                <option value="Sponsors">Sponsors</option>
-                <option value="Speakers, sponsors">Both</option>
-              </NativeSelect>
-            </div>
-          ))}
+          <p className="text-muted-foreground text-xs">Changing the show dates doesn&apos;t move activities, sessions or due dates.</p>
           <div>
-            <Button type="button" variant="outline" size="sm" onClick={() => setRows([...rows, { name: "", place: "", venue: "DDN Booth 4211", usedBy: "Sponsors", where: "Booth" }])}>
-              <PlusIcon /> Add location
-            </Button>
+            <Button type="submit">{saved ? "Saved" : "Save event"}</Button>
           </div>
         </Card>
-
-        <Card className="gap-3 px-6">
-          <div>
-            <p className="font-semibold">3. Default due dates</p>
-            <p className="text-muted-foreground text-sm">Pick a date for each. Tasks move with it unless someone set their date by hand.</p>
-          </div>
-          <ul className="text-sm">
-            {keys.map((k) => {
-              const count = state.deliverables.filter((d) => d.deadline === k && !d.dueOverridden).length;
-              return (
-                <li key={k} className="grid items-center gap-2 border-t py-2 sm:grid-cols-[14rem_11rem_1fr]">
-                  <span>{DEADLINE_LABEL[k]}</span>
-                  <Input type="date" aria-label={`${DEADLINE_LABEL[k]} due date`} value={dates[k]} onChange={(e) => e.target.value && setDates({ ...dates, [k]: e.target.value })} />
-                  <span className="text-muted-foreground">
-                    {daysText(k)} · {count} task{count === 1 ? "" : "s"}
-                  </span>
-                </li>
-              );
-            })}
-          </ul>
+        <Card className="gap-2 px-6">
+          <p className="font-semibold">Wrap</p>
+          <p className="text-muted-foreground text-sm">Marking the event wrapped opens proof of performance for sponsors and speakers. Admins can upload POP at any time.</p>
+          <label className="flex items-center gap-2 text-sm">
+            <input type="checkbox" checked={!!ev.wrapped} onChange={(e) => setWrapped(e.target.checked)} />
+            Event wrapped
+          </label>
         </Card>
       </fieldset>
-      {can && (
-        <div className="bg-background sticky bottom-0 border-t py-3">
-          <Button type="submit">{saved ? "Saved" : "Save event setup"}</Button>
-        </div>
-      )}
     </form>
   );
 }
@@ -384,16 +369,20 @@ function EventSetup() {
 function Settings() {
   return (
     <>
-      <PageHeader title="Admin" description="Set up the event, the packages sponsors and speakers get, and who has access." />
-      <Tabs defaultValue="event">
+      <PageHeader title="Setup" description="The event, its activities and fixtures, the packages sold in them, and who has access." />
+      <Tabs defaultValue="activities">
         <TabsList>
-          <TabsTrigger value="event">Event setup</TabsTrigger>
+          <TabsTrigger value="event">Event</TabsTrigger>
+          <TabsTrigger value="activities">Activities</TabsTrigger>
           <TabsTrigger value="packages">Packages</TabsTrigger>
           <TabsTrigger value="directory">People</TabsTrigger>
           <TabsTrigger value="log">Activity log</TabsTrigger>
         </TabsList>
         <TabsContent value="event" className="pt-3">
           <EventSetup />
+        </TabsContent>
+        <TabsContent value="activities" className="pt-3">
+          <Activities />
         </TabsContent>
         <TabsContent value="packages" className="pt-3">
           <Packages />
@@ -408,6 +397,7 @@ function Settings() {
     </>
   );
 }
+
 
 export default function SettingsPage() {
   return (

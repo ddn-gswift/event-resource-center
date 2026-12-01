@@ -8,11 +8,9 @@ import { cn } from "@/lib/utils";
 import { formatDate } from "@/lib/rules";
 
 const ADMIN_NAV = [
-  { href: "/admin/", label: "Agenda", match: ["/admin"] },
-  { href: "/admin/sponsors/", label: "Sponsors", match: ["/admin/sponsors", "/admin/sponsor"] },
-  { href: "/admin/speakers/", label: "Speakers", match: ["/admin/speakers", "/admin/speaker"] },
-  { href: "/admin/items/", label: "To chase", match: ["/admin/items"] },
-  { href: "/admin/settings/", label: "Admin", match: ["/admin/settings"] },
+  { href: "/admin/", label: "Agenda", match: ["/admin", "/admin/sponsor", "/admin/speaker"] },
+  { href: "/admin/items/", label: "All items", match: ["/admin/items"] },
+  { href: "/admin/settings/", label: "Setup", match: ["/admin/settings"] },
 ];
 
 /** Temporary: lets Alex Morgan see the app as any role. Remove before real use. */

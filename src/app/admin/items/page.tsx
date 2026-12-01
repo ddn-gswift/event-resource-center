@@ -65,7 +65,7 @@ function Board() {
 
   return (
     <>
-      <PageHeader title="To chase" description="Overdue tasks and tasks with DDN, nearest deadline first. Click a row to open it." />
+      <PageHeader title="All items" description="Every task, nearest deadline first. Opens on what needs action: overdue, or with DDN." />
       <div className="mb-4 flex flex-wrap gap-2">
         {chips.map((c) => (
           <Button

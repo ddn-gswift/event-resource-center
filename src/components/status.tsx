@@ -50,11 +50,10 @@ export function StatusBadge({ d }: { d: Deliverable }) {
 }
 
 export function DueText({ d, className }: { d: Deliverable; className?: string }) {
-  const done = nextMove(d) === "done";
   return (
     <span className={cn("text-sm", isOverdue(d) ? "text-destructive font-medium" : "text-muted-foreground", className)}>
       {formatDate(d.dueDate)}
-      {!done && <span className="ml-1">· {dueLabel(d.dueDate)}</span>}
+      {nextMove(d) === "participant" && <span className="ml-1">· {dueLabel(d.dueDate)}</span>}
     </span>
   );
 }

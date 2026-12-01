@@ -17,7 +17,7 @@ function SponsorDetail() {
   const g = sponsorGroups(state).find((x) => x.sponsor === name);
   const [adding, setAdding] = React.useState(false);
 
-  if (!g) return <p className="text-muted-foreground">Sponsor not found. <Link className="underline" href="/admin/sponsors/">Back to sponsors</Link></p>;
+  if (!g) return <p className="text-muted-foreground">Sponsor not found. <Link className="underline" href="/admin/">Back to the agenda</Link></p>;
 
   const done = g.items.filter(isDone).length;
   const overdue = g.items.filter((d) => isOverdue(d)).length;
@@ -27,8 +27,8 @@ function SponsorDetail() {
   return (
     <>
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-        <Link href="/admin/sponsors/" className="text-muted-foreground text-sm hover:underline">
-          ← Sponsors
+        <Link href="/admin/" className="text-muted-foreground text-sm hover:underline">
+          ← Agenda
         </Link>
         <div className="flex flex-wrap items-center gap-2">
           <Button variant="outline" size="sm" onClick={() => setAdding(true)}>

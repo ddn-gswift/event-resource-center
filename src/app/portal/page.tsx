@@ -24,7 +24,7 @@ function Portal() {
     return (
       <Alert>
         <AlertDescription>
-          Admins work from the <Link className="underline" href="/admin/sponsors/">Sponsors</Link> and <Link className="underline" href="/admin/speakers/">Speakers</Link> pages.
+          Admins work from the <Link className="underline" href="/admin/">Agenda</Link>.
         </AlertDescription>
       </Alert>
     );
