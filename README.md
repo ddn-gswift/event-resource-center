@@ -31,6 +31,7 @@ Venue, then activity, then fixtures, then packages, then tasks.
 - **Setup.** Super admin only for now. Event (with the wrap switch for POP), Activities (times and fixtures), Packages (by activity), People and the Activity log.
 - **People** (in Setup). Click anyone to edit them or remove them. Removing someone takes them off their sessions and sponsorships, unless they are the only speaker or the only contact.
 - **DDN liaison.** Each sponsor and each speaker has a DDN liaison, shown to them with email and phone. Speakers default to the admin who owns their group; sponsors default to the sponsors admin. Change it on the sponsor or speaker page.
+- **Follow-up email.** On each sponsor and speaker page, "Copy follow-up email" writes an email for one person: what's overdue, what's ready to review, what's due in the next 14 days, and their own sign-in link. Edit it, copy it, or open it in your mail app. The app sends nothing itself.
 
 ## What sponsors and speakers see
 

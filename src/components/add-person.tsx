@@ -16,7 +16,7 @@ export const ADMIN_TYPE_LABEL: Record<AdminType, string> = { all: "Sponsors and 
 export const SPEAKER_TYPE: Record<SpeakerGroup, string> = { partner: "Partner", customer: "Customer", ddn: "DDN" };
 export const GROUP_LABEL: Record<SpeakerGroup, string> = { partner: "Partner speaker", customer: "Customer speaker", ddn: "DDN speaker" };
 
-function linkUrl(token: string) {
+export function linkUrl(token: string) {
   const base = process.env.NEXT_PUBLIC_BASE_PATH || "";
   return `${window.location.origin}${base}/auth/?token=${token}`;
 }

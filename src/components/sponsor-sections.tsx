@@ -6,6 +6,7 @@ import { ItemRows } from "@/components/item-rows";
 import { Included } from "@/components/included";
 import { Samples } from "@/components/samples";
 import { LiaisonContact, LiaisonPicker } from "@/components/liaison";
+import { FollowUpEmail } from "@/components/follow-up-email";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -54,8 +55,11 @@ export function SponsorSections({
         </CardHeader>
         <CardContent className="pb-2">
           {audience === "admin" ? (
-            <div className="max-w-xs">
-              <LiaisonPicker id={`liaison-${sponsor}`} value={setLiaison} defaultPerson={fallback} onChange={(id) => setSponsorLiaison(sponsor, id)} />
+            <div className="flex flex-wrap items-end justify-between gap-3">
+              <div className="w-full max-w-xs">
+                <LiaisonPicker id={`liaison-${sponsor}`} value={setLiaison} defaultPerson={fallback} onChange={(id) => setSponsorLiaison(sponsor, id)} />
+              </div>
+              <FollowUpEmail sponsor={sponsor} people={state.participants.filter((p) => sponsorships.some((s) => s.contactIds.includes(p.id)))} />
             </div>
           ) : (
             <LiaisonContact person={liaison} />

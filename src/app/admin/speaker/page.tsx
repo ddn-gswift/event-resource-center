@@ -6,6 +6,7 @@ import { useSearchParams } from "next/navigation";
 import { deliverablesFor, personName, useStore } from "@/lib/store";
 import { PageHeader, RequireRole } from "@/components/app-shell";
 import { LiaisonPicker } from "@/components/liaison";
+import { FollowUpEmail } from "@/components/follow-up-email";
 import { GROUP_LABEL } from "@/components/add-person";
 import { SessionSection } from "@/components/session-sections";
 import { Card, CardContent } from "@/components/ui/card";
@@ -38,6 +39,7 @@ function SpeakerDetail() {
           <p>{p.email}</p>
           {p.group && <p className="text-muted-foreground">{GROUP_LABEL[p.group]}{owner && `, owned by ${personName(state, owner.id)}`}</p>}
         </div>
+        <FollowUpEmail people={[p]} />
         <div className="w-64">
           <LiaisonPicker id="speaker-liaison" value={p.liaisonId} defaultPerson={owner} onChange={(liaisonId) => store.updateParticipant(p.id, { liaisonId })} />
         </div>
