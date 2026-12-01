@@ -1,10 +1,11 @@
 "use client";
 
 import { LockIcon } from "lucide-react";
-import { itemsFor, useStore } from "@/lib/store";
+import { sponsorLiaison, itemsFor, useStore } from "@/lib/store";
 import { ItemRows } from "@/components/item-rows";
 import { Included } from "@/components/included";
 import { Samples } from "@/components/samples";
+import { LiaisonContact, LiaisonPicker } from "@/components/liaison";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -31,7 +32,10 @@ export function SponsorSections({
   audience: "admin" | "sponsor";
   subtitle?: React.ReactNode;
 }) {
-  const { state, setRequiresPop, removeSponsorship } = useStore();
+  const { state, setRequiresPop, removeSponsorship, setSponsorLiaison } = useStore();
+  const liaison = sponsorLiaison(state, sponsor);
+  const setLiaison = sponsorships.find((s) => s.liaisonId)?.liaisonId;
+  const fallback = state.participants.find((p) => p.role === "admin" && p.adminType === "sponsors");
   const ev = state.events[0];
   const requiresPop = sponsorships.some((s) => s.requiresPop);
   const ids = new Set(sponsorships.map((s) => s.id));
@@ -48,6 +52,15 @@ export function SponsorSections({
           <CardTitle className="text-2xl">{sponsor}</CardTitle>
           <CardDescription>{subtitle}</CardDescription>
         </CardHeader>
+        <CardContent className="pb-2">
+          {audience === "admin" ? (
+            <div className="max-w-xs">
+              <LiaisonPicker id={`liaison-${sponsor}`} value={setLiaison} defaultPerson={fallback} onChange={(id) => setSponsorLiaison(sponsor, id)} />
+            </div>
+          ) : (
+            <LiaisonContact person={liaison} />
+          )}
+        </CardContent>
         <CardContent className="space-y-2">
           <p className="font-semibold">Brand files</p>
           <p className="text-muted-foreground text-sm">Your logos and brand guidelines. We use them for every package below, so send them once.</p>

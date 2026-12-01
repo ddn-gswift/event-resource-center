@@ -4,7 +4,7 @@ import * as React from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { PlusIcon } from "lucide-react";
-import { deliverablesFor, ownerLabel, personName, useStore } from "@/lib/store";
+import { speakerLiaison, deliverablesFor, ownerLabel, personName, useStore } from "@/lib/store";
 import { PageHeader, RequireRole } from "@/components/app-shell";
 import { ADMIN_TYPE_LABEL, AddPerson, CopyLink, GROUP_LABEL, ROLE_LABEL } from "@/components/add-person";
 import { Button } from "@/components/ui/button";
@@ -20,13 +20,14 @@ import { PackageEditor } from "@/components/package-editor";
 import { ActivityEditor } from "@/components/activity-editor";
 import { Included } from "@/components/included";
 import { Samples } from "@/components/samples";
-import type { Activity, PackageTemplate, Role } from "@/lib/types";
+import type { Participant, Activity, PackageTemplate, Role } from "@/lib/types";
 
 function Directory() {
   const store = useStore();
   const { state, canSwitch, switchTo } = store;
   const router = useRouter();
   const [adding, setAdding] = React.useState(false);
+  const [editing, setEditing] = React.useState<Participant | null>(null);
   const [linkFor, setLinkFor] = React.useState<{ name: string; token: string } | null>(null);
   const order: Role[] = ["admin", "speaker", "sponsor_contact"];
   const people = [...state.participants].sort((a, b) => order.indexOf(a.role) - order.indexOf(b.role) || a.company.localeCompare(b.company) || a.name.localeCompare(b.name));
@@ -56,10 +57,11 @@ function Directory() {
               const open = items.filter((d) => nextMove(d) === "participant").length;
               const overdue = items.filter((d) => isOverdue(d)).length;
               return (
-                <TableRow key={p.id}>
+                <TableRow key={p.id} className="cursor-pointer" onClick={() => setEditing(p)}>
                   <TableCell className="pl-4">
                     <div className="font-medium">{p.name}</div>
                     <div className="text-muted-foreground text-xs">{p.title}</div>
+                    {p.role === "speaker" && <div className="text-muted-foreground text-xs">Liaison: {speakerLiaison(state, p)?.name ?? "none"}</div>}
                   </TableCell>
                   <TableCell>{p.company}</TableCell>
                   <TableCell>
@@ -79,7 +81,7 @@ function Directory() {
                     )}
                   </TableCell>
                   <TableCell className="pr-4 text-right">
-                    <div className="flex justify-end gap-1">
+                    <div className="flex justify-end gap-1" onClick={(e) => e.stopPropagation()}>
                       <Button variant="ghost" size="sm" onClick={() => setLinkFor({ name: p.name, token: store.createLink(p.id) })}>
                         Sign-in link
                       </Button>
@@ -110,6 +112,7 @@ function Directory() {
         </Table>
       </Card>
       <AddPerson open={adding} onOpenChange={setAdding} />
+      {editing && <AddPerson key={editing.id} open editing={editing} onOpenChange={(v) => !v && setEditing(null)} />}
       <Dialog open={!!linkFor} onOpenChange={(v) => !v && setLinkFor(null)}>
         <DialogContent>
           <DialogHeader>

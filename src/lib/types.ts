@@ -108,7 +108,10 @@ export interface Participant {
   title: string;
   company: string;
   email: string;
+  phone?: string;
   role: Role;
+  /** Speakers: their DDN liaison. Sponsors keep theirs on the sponsorship. */
+  liaisonId?: string;
   group?: SpeakerGroup;
   /** Admins only: which speaker group they own, or brand. */
   owns?: SpeakerGroup | "brand";
@@ -180,6 +183,8 @@ export interface PackageTemplate {
 }
 
 export interface Sponsorship {
+  /** The DDN liaison for this sponsor. The same on all their packages. */
+  liaisonId?: string;
   id: string;
   eventId: string;
   activityId: string;

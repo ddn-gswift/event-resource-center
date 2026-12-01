@@ -2,7 +2,7 @@ import { addDays, today } from "./rules";
 import { sessionItems, sponsorPackageItems, sponsorshipItems } from "./generate";
 import type { Activity, AppState, Deliverable, DeliverableType, EventRecord, KitSlot, LogEntry, PackageItem, PackageTemplate, Participant, Session, Sponsorship, SubmissionContent } from "./types";
 
-export const STATE_VERSION = 15;
+export const STATE_VERSION = 16;
 
 const basePath = process.env.NEXT_PUBLIC_BASE_PATH || "";
 
@@ -208,11 +208,11 @@ export function buildSeed(): AppState {
   const P = (p: Participant) => p;
   const participants: Participant[] = [
     // Admins
-    P({ id: "p_admin_brand", name: "Alex Morgan", title: "Head of Brand", company: "DDN", email: "alex.morgan@example.com", role: "admin", owns: "brand", adminType: "all" }),
-    P({ id: "p_admin_partner", name: "Jordan Reyes", title: "Partner speakers", company: "DDN", email: "jordan.reyes@example.com", role: "admin", owns: "partner", adminType: "speakers" }),
-    P({ id: "p_admin_ddn", name: "Casey Lin", title: "DDN speakers", company: "DDN", email: "casey.lin@example.com", role: "admin", owns: "ddn", adminType: "speakers" }),
-    P({ id: "p_admin_customer", name: "Riley Brooks", title: "Customer speakers", company: "DDN", email: "riley.brooks@example.com", role: "admin", owns: "customer", adminType: "speakers" }),
-    P({ id: "p_admin_events", name: "Taylor Quinn", title: "Events, sponsors", company: "DDN", email: "taylor.quinn@example.com", role: "admin", adminType: "sponsors" }),
+    P({ phone: "+1 (312) 555-0101", id: "p_admin_brand", name: "Alex Morgan", title: "Head of Brand", company: "DDN", email: "alex.morgan@example.com", role: "admin", owns: "brand", adminType: "all" }),
+    P({ phone: "+1 (312) 555-0102", id: "p_admin_partner", name: "Jordan Reyes", title: "Partner speakers", company: "DDN", email: "jordan.reyes@example.com", role: "admin", owns: "partner", adminType: "speakers" }),
+    P({ phone: "+1 (312) 555-0103", id: "p_admin_ddn", name: "Casey Lin", title: "DDN speakers", company: "DDN", email: "casey.lin@example.com", role: "admin", owns: "ddn", adminType: "speakers" }),
+    P({ phone: "+1 (312) 555-0104", id: "p_admin_customer", name: "Riley Brooks", title: "Customer speakers", company: "DDN", email: "riley.brooks@example.com", role: "admin", owns: "customer", adminType: "speakers" }),
+    P({ phone: "+1 (312) 555-0105", id: "p_admin_events", name: "Taylor Quinn", title: "Events, sponsors", company: "DDN", email: "taylor.quinn@example.com", role: "admin", adminType: "sponsors" }),
     // Speakers (placeholder names)
     P({ id: "sp_whitfield", name: "Dana Whitfield", title: "Product Lead, AI Infrastructure", company: "Stratus Cloud", email: "dana.whitfield@example.com", role: "speaker", group: "partner" }),
     P({ id: "sp_osei", name: "Marcus Osei", title: "Solutions Architect", company: "Vector Compute", email: "marcus.osei@example.com", role: "speaker", group: "partner" }),
@@ -371,7 +371,7 @@ export function buildSeed(): AppState {
   const sponsorships: Sponsorship[] = [
     { id: "sh_stratus_demo", eventId: ev.id, activityId: "a_demo", packageId: "pk_demo_half", option: "Left", sponsor: "Stratus Cloud", particulars: [], contactIds: ["sc_ng", "sc_carter"], onSiteContact: "Taylor Quinn, DDN events", requiresPop: true },
     { id: "sh_stratus_prom", eventId: ev.id, activityId: "a_promenade", packageId: "pk_promenade", sponsor: "Stratus Cloud", particulars: [], contactIds: ["sc_ng"], onSiteContact: "Taylor Quinn, DDN events", requiresPop: true },
-    { id: "sh_vector_prom", eventId: ev.id, activityId: "a_promenade", packageId: "pk_promenade", sponsor: "Vector Compute", particulars: ["Two Convergence screens for Vector Compute content"], contactIds: ["sc_chen"], onSiteContact: "Taylor Quinn, DDN events", requiresPop: true },
+    { id: "sh_vector_prom", eventId: ev.id, activityId: "a_promenade", packageId: "pk_promenade", sponsor: "Vector Compute", liaisonId: "p_admin_partner", particulars: ["Two Convergence screens for Vector Compute content"], contactIds: ["sc_chen"], onSiteContact: "Taylor Quinn, DDN events", requiresPop: true },
     { id: "sh_contoso_col", eventId: ev.id, activityId: "a_pints", packageId: "pk_column", sponsor: "Contoso Systems", particulars: [], contactIds: ["sc_brandt"] },
     { id: "sh_vantage_cafe", eventId: ev.id, activityId: "a_cafe", packageId: "pk_cafe", sponsor: "Vantage Networks", particulars: [], contactIds: ["sc_ortiz"] },
     { id: "sh_northwind_booth", eventId: ev.id, activityId: "a_after", packageId: "pk_photobooth", sponsor: "Northwind Compute", particulars: [], contactIds: ["sc_haddad"], requiresPop: true },

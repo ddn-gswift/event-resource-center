@@ -9,6 +9,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { NativeSelect } from "@/components/ui/native-select";
+import { LiaisonPicker } from "@/components/liaison";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 
 /** Add a sold package to a sponsor. Checks the fixtures aren't already sold. */
@@ -40,6 +41,7 @@ function AddForm({ sponsorName, onDone }: { sponsorName: string; onDone: () => v
   const [contactIds, setContactIds] = React.useState<string[]>(existing?.contactIds ?? []);
   const [extra, setExtra] = React.useState("");
   const [pop, setPop] = React.useState(false);
+  const [liaisonId, setLiaisonId] = React.useState<string | undefined>();
   const [error, setError] = React.useState("");
   const contacts = state.participants.filter((p) => p.role === "sponsor_contact");
   const sponsors = [...new Set(state.sponsorships.map((s) => s.sponsor))];
@@ -50,7 +52,7 @@ function AddForm({ sponsorName, onDone }: { sponsorName: string; onDone: () => v
       className="space-y-3"
       onSubmit={(e) => {
         e.preventDefault();
-        const r = store.addSponsorship({ sponsor: existing?.sponsor ?? sponsor.trim(), packageId, contactIds, extra: extra.trim() || undefined, requiresPop: pop, option });
+        const r = store.addSponsorship({ sponsor: existing?.sponsor ?? sponsor.trim(), packageId, contactIds, extra: extra.trim() || undefined, requiresPop: pop, option, liaisonId });
         if (r.error) setError(r.error);
         else onDone();
       }}
@@ -142,10 +144,13 @@ function AddForm({ sponsorName, onDone }: { sponsorName: string; onDone: () => v
           {existing.sponsor} {existing.requiresPop ? "requires" : "doesn't require"} proof of performance. This package follows that.
         </p>
       ) : (
-        <label className="flex items-center gap-2 text-sm">
-          <input type="checkbox" checked={pop} onChange={(e) => setPop(e.target.checked)} />
-          Requires proof of performance
-        </label>
+        <>
+          <LiaisonPicker id="new-liaison" value={liaisonId} defaultPerson={state.participants.find((p) => p.role === "admin" && p.adminType === "sponsors")} onChange={setLiaisonId} />
+          <label className="flex items-center gap-2 text-sm">
+            <input type="checkbox" checked={pop} onChange={(e) => setPop(e.target.checked)} />
+            Requires proof of performance
+          </label>
+        </>
       )}
       {error && <p className="text-destructive text-sm">{error}</p>}
       <DialogFooter>

@@ -46,12 +46,25 @@ export function CopyLink({ token }: { token: string }) {
   );
 }
 
-export function AddPerson({ open, onOpenChange, defaultRole = "speaker" }: { open: boolean; onOpenChange: (v: boolean) => void; defaultRole?: Role }) {
+export function AddPerson({ open, onOpenChange, defaultRole = "speaker", editing }: { open: boolean; onOpenChange: (v: boolean) => void; defaultRole?: Role; editing?: Participant }) {
   const store = useStore();
-  const empty = { name: "", title: "", company: "", email: "", role: defaultRole, group: "partner" as SpeakerGroup, adminType: "sponsors" as AdminType };
+  const { state } = store;
+  const empty = {
+    name: editing?.name ?? "",
+    title: editing?.title ?? "",
+    company: editing?.company ?? "",
+    email: editing?.email ?? "",
+    phone: editing?.phone ?? "",
+    role: editing?.role ?? defaultRole,
+    group: editing?.group ?? ("partner" as SpeakerGroup),
+    adminType: editing?.adminType ?? ("sponsors" as AdminType),
+    liaisonId: editing?.liaisonId ?? "",
+  };
   const [f, setF] = React.useState(empty);
   const [result, setResult] = React.useState<{ p: Participant; token: string } | null>(null);
   const [error, setError] = React.useState("");
+  const admins = state.participants.filter((p) => p.role === "admin" && p.id !== editing?.id);
+  const defaultLiaison = admins.find((a) => a.owns === f.group);
 
   const close = (v: boolean) => {
     onOpenChange(v);
@@ -61,13 +74,26 @@ export function AddPerson({ open, onOpenChange, defaultRole = "speaker" }: { ope
       setError("");
     }
   };
+  const values = () => ({
+    name: f.name.trim(),
+    title: f.title.trim(),
+    company: f.company.trim(),
+    email: f.email.trim(),
+    phone: f.phone.trim() || undefined,
+    role: f.role,
+    group: f.role === "speaker" ? f.group : undefined,
+    adminType: f.role === "admin" ? f.adminType : undefined,
+    liaisonId: f.role === "speaker" && f.liaisonId ? f.liaisonId : undefined,
+  });
 
   return (
     <Dialog open={open} onOpenChange={close}>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>Add participant</DialogTitle>
-          <DialogDescription>They get an invite email carrying their sign-in link. No password, no account to create.</DialogDescription>
+          <DialogTitle>{editing ? `Edit ${editing.name}` : "Add participant"}</DialogTitle>
+          <DialogDescription>
+            {editing ? "Changes show everywhere they appear. Removing someone takes them off their sessions and sponsorships." : "They get an invite email carrying their sign-in link. No password, no account to create."}
+          </DialogDescription>
         </DialogHeader>
         {result ? (
           <div className="space-y-3">
@@ -80,7 +106,7 @@ export function AddPerson({ open, onOpenChange, defaultRole = "speaker" }: { ope
               {result.p.role === "speaker"
                 ? "Next: add them to a session on the Agenda. That creates their tasks."
                 : result.p.role === "sponsor_contact"
-                  ? "Next: add them to a package from the sponsor's page. That creates their tasks."
+                  ? "Next: add them to a sponsorship from the Agenda or the sponsor's page. That creates their tasks."
                   : ""}
             </p>
             <DialogFooter>
@@ -92,31 +118,33 @@ export function AddPerson({ open, onOpenChange, defaultRole = "speaker" }: { ope
             className="space-y-3"
             onSubmit={(e) => {
               e.preventDefault();
-              const r = store.addParticipant({
-                name: f.name.trim(),
-                title: f.title.trim(),
-                company: f.company.trim(),
-                email: f.email.trim(),
-                role: f.role,
-                group: f.role === "speaker" ? f.group : undefined,
-                adminType: f.role === "admin" ? f.adminType : undefined,
-              });
+              if (editing) {
+                const r = store.updateParticipant(editing.id, values());
+                if (r.error) setError(r.error);
+                else close(false);
+                return;
+              }
+              const r = store.addParticipant(values());
               if ("error" in r) setError(r.error);
               else setResult({ p: r.participant, token: r.token });
             }}
           >
-            <div className="grid grid-cols-2 gap-2">
+            <div className="grid gap-2 sm:grid-cols-2">
               <div className="space-y-1.5">
                 <Label htmlFor="name">Name</Label>
                 <Input id="name" required value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} />
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="title">Title</Label>
+                <Input id="title" value={f.title} onChange={(e) => setF({ ...f, title: e.target.value })} />
               </div>
               <div className="space-y-1.5">
                 <Label htmlFor="email">Email</Label>
                 <Input id="email" type="email" required value={f.email} onChange={(e) => setF({ ...f, email: e.target.value })} />
               </div>
               <div className="space-y-1.5">
-                <Label htmlFor="title">Title</Label>
-                <Input id="title" value={f.title} onChange={(e) => setF({ ...f, title: e.target.value })} />
+                <Label htmlFor="phone">Phone (optional)</Label>
+                <Input id="phone" type="tel" value={f.phone} onChange={(e) => setF({ ...f, phone: e.target.value })} />
               </div>
               <div className="space-y-1.5">
                 <Label htmlFor="company">Company</Label>
@@ -124,7 +152,7 @@ export function AddPerson({ open, onOpenChange, defaultRole = "speaker" }: { ope
               </div>
               <div className="space-y-1.5">
                 <Label htmlFor="role">Role</Label>
-                <NativeSelect id="role" value={f.role} onChange={(e) => setF({ ...f, role: e.target.value as Role })}>
+                <NativeSelect id="role" value={f.role} disabled={!!editing} onChange={(e) => setF({ ...f, role: e.target.value as Role })}>
                   {(Object.keys(ROLE_LABEL) as Role[]).map((r) => (
                     <option key={r} value={r}>
                       {ROLE_LABEL[r]}
@@ -145,21 +173,50 @@ export function AddPerson({ open, onOpenChange, defaultRole = "speaker" }: { ope
                 </div>
               )}
               {f.role === "speaker" && (
-                <div className="space-y-1.5">
-                  <Label htmlFor="group">Speaker group</Label>
-                  <NativeSelect id="group" value={f.group} onChange={(e) => setF({ ...f, group: e.target.value as SpeakerGroup })}>
-                    {(Object.keys(GROUP_LABEL) as SpeakerGroup[]).map((g) => (
-                      <option key={g} value={g}>
-                        {GROUP_LABEL[g]}
-                      </option>
-                    ))}
-                  </NativeSelect>
-                </div>
+                <>
+                  <div className="space-y-1.5">
+                    <Label htmlFor="group">Speaker group</Label>
+                    <NativeSelect id="group" value={f.group} onChange={(e) => setF({ ...f, group: e.target.value as SpeakerGroup })}>
+                      {(Object.keys(GROUP_LABEL) as SpeakerGroup[]).map((g) => (
+                        <option key={g} value={g}>
+                          {GROUP_LABEL[g]}
+                        </option>
+                      ))}
+                    </NativeSelect>
+                  </div>
+                  <div className="space-y-1.5">
+                    <Label htmlFor="liaison">DDN liaison</Label>
+                    <NativeSelect id="liaison" value={f.liaisonId} onChange={(e) => setF({ ...f, liaisonId: e.target.value })}>
+                      <option value="">{defaultLiaison ? `${defaultLiaison.name} (default for this group)` : "No liaison"}</option>
+                      {admins.map((a) => (
+                        <option key={a.id} value={a.id}>
+                          {a.name}
+                        </option>
+                      ))}
+                    </NativeSelect>
+                  </div>
+                </>
               )}
             </div>
+            {f.role === "sponsor_contact" && <p className="text-muted-foreground text-xs">A sponsor&apos;s DDN liaison is set on the sponsor&apos;s page, for all their contacts.</p>}
             {error && <p className="text-destructive text-sm">{error}</p>}
-            <DialogFooter>
-              <Button type="submit">Add and send invite</Button>
+            <DialogFooter className={editing ? "sm:justify-between" : undefined}>
+              {editing && (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  className="text-destructive"
+                  onClick={() => {
+                    if (!confirm(`Remove ${editing.name}? They come off their sessions and sponsorships, and lose access.`)) return;
+                    const why = store.removeParticipant(editing.id);
+                    if (why) setError(why);
+                    else close(false);
+                  }}
+                >
+                  Remove
+                </Button>
+              )}
+              <Button type="submit">{editing ? "Save changes" : "Add and send invite"}</Button>
             </DialogFooter>
           </form>
         )}
@@ -167,4 +224,3 @@ export function AddPerson({ open, onOpenChange, defaultRole = "speaker" }: { ope
     </Dialog>
   );
 }
-

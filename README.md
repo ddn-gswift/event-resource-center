@@ -29,6 +29,8 @@ Venue, then activity, then fixtures, then packages, then tasks.
 - **Agenda.** Each day, by venue, then activity, with Everything, Sponsorships and Sessions views. Each activity shows its hours, the sponsors in it (with the option, like "Left") and its sessions. Add a session or a sponsorship from here. Names open the sponsor or speaker page.
 - **All items.** Every task, opening on what needs action: overdue tasks and tasks with DDN.
 - **Setup.** Super admin only for now. Event (with the wrap switch for POP), Activities (times and fixtures), Packages (by activity), People and the Activity log.
+- **People** (in Setup). Click anyone to edit them or remove them. Removing someone takes them off their sessions and sponsorships, unless they are the only speaker or the only contact.
+- **DDN liaison.** Each sponsor and each speaker has a DDN liaison, shown to them with email and phone. Speakers default to the admin who owns their group; sponsors default to the sponsors admin. Change it on the sponsor or speaker page.
 
 ## What sponsors and speakers see
 

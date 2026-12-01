@@ -35,10 +35,14 @@ interface Store {
 
   addParticipant: (p: Omit<Participant, "id">) => { participant: Participant; token: string } | { error: string };
   createLink: (participantId: string) => string;
+  updateParticipant: (id: string, patch: Partial<Omit<Participant, "id">>) => { error?: string };
+  /** Returns why they can't be removed, or null when they were. */
+  removeParticipant: (id: string) => string | null;
+  setSponsorLiaison: (sponsor: string, liaisonId?: string) => void;
 
   addSession: (s: Omit<Session, "id" | "eventId">) => void;
   updateSession: (id: string, patch: Partial<Session>) => void;
-  addSponsorship: (input: { sponsor: string; packageId: string; contactIds: string[]; extra?: string; requiresPop?: boolean; option?: string }) => { error?: string };
+  addSponsorship: (input: { sponsor: string; packageId: string; contactIds: string[]; extra?: string; requiresPop?: boolean; option?: string; liaisonId?: string }) => { error?: string };
   removeSponsorship: (id: string) => void;
   setRequiresPop: (sponsor: string, on: boolean) => void;
 
@@ -204,6 +208,37 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         return logEntry({ ...s, sessions: [...s.sessions, session], deliverables: [...s.deliverables, ...items] }, `Added session "${session.title}"`);
       });
     },
+    updateParticipant(id, patch) {
+      if (patch.email && state.participants.some((p) => p.id !== id && p.email.toLowerCase() === patch.email!.toLowerCase())) return { error: "Someone else already has that email." };
+      update((s) => logEntry({ ...s, participants: s.participants.map((p) => (p.id === id ? { ...p, ...patch } : p)) }, `Edited ${patch.name ?? personName(s, id)}`));
+      return {};
+    },
+    removeParticipant(id) {
+      const p = state.participants.find((x) => x.id === id);
+      if (!p) return null;
+      if (id === me?.id) return "You can't remove yourself.";
+      const soloSessions = state.sessions.filter((x) => x.speakerIds.length === 1 && x.speakerIds[0] === id);
+      if (soloSessions.length) return `${p.name} is the only speaker on "${soloSessions[0].title}". Add another speaker or move the session first.`;
+      const soloSponsors = state.sponsorships.filter((x) => x.contactIds.length === 1 && x.contactIds[0] === id);
+      if (soloSponsors.length) return `${p.name} is the only contact for ${soloSponsors[0].sponsor}. Add another contact first.`;
+      update((s) =>
+        logEntry(
+          {
+            ...s,
+            participants: s.participants.filter((x) => x.id !== id).map((x) => (x.liaisonId === id ? { ...x, liaisonId: undefined } : x)),
+            sessions: s.sessions.map((x) => ({ ...x, speakerIds: x.speakerIds.filter((y) => y !== id) })),
+            sponsorships: s.sponsorships.map((x) => ({ ...x, contactIds: x.contactIds.filter((y) => y !== id), liaisonId: x.liaisonId === id ? undefined : x.liaisonId })),
+            // Their own tasks (a speaker profile) go with them. Reviews they held fall back to the default reviewer.
+            deliverables: s.deliverables.filter((d) => d.participantId !== id).map((d) => (d.reviewerId === id ? { ...d, reviewerId: undefined } : d)),
+          },
+          `Removed ${p.name}`
+        )
+      );
+      return null;
+    },
+    setSponsorLiaison(sponsor, liaisonId) {
+      update((s) => logEntry({ ...s, sponsorships: s.sponsorships.map((x) => (x.sponsor === sponsor ? { ...x, liaisonId } : x)) }, `${sponsor} liaison: ${personName(s, liaisonId) || "default"}`));
+    },
     updateSession(id, patch) {
       update((s) => {
         const before = s.sessions.find((x) => x.id === id);
@@ -224,7 +259,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         return logEntry({ ...s, sessions: s.sessions.map((x) => (x.id === id ? { ...x, ...patch } : x)) }, `Changed session "${before?.title}"`, undefined, changes);
       });
     },
-    addSponsorship({ sponsor, packageId, contactIds, extra, requiresPop, option }) {
+    addSponsorship({ sponsor, packageId, contactIds, extra, requiresPop, option, liaisonId }) {
       const clash = inventoryConflicts(state, packageId, option);
       if (clash.length) return { error: `Already sold: ${clash.map((f) => f.name).join(", ")}.` };
       update((s) => {
@@ -232,7 +267,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         // A sponsor's POP tag covers all its packages, so a new package follows the existing one.
         const existing = s.sponsorships.find((x) => x.sponsor === sponsor);
         const pop = existing ? !!existing.requiresPop : !!requiresPop;
-        const sh: Sponsorship = { id: uid("sh"), eventId: s.events[0].id, activityId: pk.activityId, packageId, sponsor, option, particulars: extra ? [extra] : [], contactIds, requiresPop: pop };
+        const sh: Sponsorship = { id: uid("sh"), eventId: s.events[0].id, activityId: pk.activityId, packageId, sponsor, option, particulars: extra ? [extra] : [], contactIds, requiresPop: pop, liaisonId: existing ? existing.liaisonId : liaisonId };
         const items = sponsorshipItems({ ...s, sponsorships: [...s.sponsorships, sh] }, sh, () => uid("d"));
         return logEntry({ ...s, sponsorships: [...s.sponsorships, sh], deliverables: [...s.deliverables, ...items] }, `Added ${sponsor}: ${pk.name}${option ? ` (${option})` : ""}`);
       });
@@ -473,6 +508,19 @@ export function ownerLabel(state: AppState, d: Deliverable): { who: string; what
   const act = state.activities.find((a) => a.id === sh?.activityId);
   const pk = state.packages.find((p) => p.id === sh?.packageId);
   return { who: sh?.sponsor ?? "", what: pk?.name ?? "", activity: act?.name ?? "" };
+}
+
+/** A speaker's DDN liaison: whoever is set, or the admin who owns their speaker group. */
+export function speakerLiaison(state: AppState, p: Participant): Participant | undefined {
+  const admins = state.participants.filter((x) => x.role === "admin");
+  return admins.find((a) => a.id === p.liaisonId) ?? admins.find((a) => a.owns === p.group);
+}
+
+/** A sponsor's DDN liaison: whoever is set on their packages, or the first sponsors admin. */
+export function sponsorLiaison(state: AppState, sponsor: string): Participant | undefined {
+  const admins = state.participants.filter((x) => x.role === "admin");
+  const set = state.sponsorships.find((x) => x.sponsor === sponsor && x.liaisonId)?.liaisonId;
+  return admins.find((a) => a.id === set) ?? admins.find((a) => a.adminType === "sponsors");
 }
 
 export function personName(state: AppState, id?: string) {

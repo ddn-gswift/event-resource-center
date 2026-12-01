@@ -3,11 +3,12 @@
 import * as React from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { deliverablesFor, sponsorGroups, useStore } from "@/lib/store";
+import { speakerLiaison, deliverablesFor, sponsorGroups, useStore } from "@/lib/store";
 import { RequireRole, PageHeader } from "@/components/app-shell";
 import { SponsorSections } from "@/components/sponsor-sections";
 import { SessionSection } from "@/components/session-sections";
 import { SpeakerAgenda } from "@/components/speaker-agenda";
+import { LiaisonContact } from "@/components/liaison";
 import { Card, CardContent } from "@/components/ui/card";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { dueLabel, isOverdue, nextMove } from "@/lib/rules";
@@ -68,6 +69,14 @@ function Portal() {
           }
         />
       ))}
+
+      {sessions.length > 0 && (
+        <Card>
+          <CardContent>
+            <LiaisonContact person={speakerLiaison(state, viewer)} />
+          </CardContent>
+        </Card>
+      )}
 
       {sessions.map((s) => (
         <Card key={s.id}>
