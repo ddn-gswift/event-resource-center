@@ -2,6 +2,7 @@
 
 import * as React from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { PlusIcon } from "lucide-react";
 import { useStore } from "@/lib/store";
 import { PageHeader, RequireRole } from "@/components/app-shell";
@@ -128,13 +129,16 @@ function Agenda() {
 
 function ActivityCard({ a, day, onEditSession }: { a: Activity; day: string; onEditSession: (s: Session) => void }) {
   const { state } = useStore();
+  const router = useRouter();
   const hours = a.schedule
     .filter((b) => b.date === day)
     .map((b) => `${formatTime(b.start)} to ${formatTime(b.end)}${b.label ? ` (${b.label})` : ""}`)
     .join(", ");
   const sponsorships = state.sponsorships.filter((s) => s.activityId === a.id);
   const sessions = state.sessions.filter((s) => s.activityId === a.id && s.date === day).sort((x, y) => x.start.localeCompare(y.start));
-  const row = "grid items-center gap-x-4 gap-y-0.5 px-5 py-2.5 text-sm sm:grid-cols-[9rem_minmax(0,1.6fr)_minmax(0,1fr)_8rem]";
+  const row = "hover:bg-muted/50 grid cursor-pointer items-center gap-x-4 gap-y-0.5 px-5 py-2.5 text-sm sm:grid-cols-[9rem_minmax(0,1.6fr)_minmax(0,1fr)_8rem]";
+  // Links inside a row (a speaker's name) go to their own page, not the row's.
+  const stop = (e: React.MouseEvent) => e.stopPropagation();
 
   return (
     <Card className="gap-0 py-0">
@@ -154,7 +158,7 @@ function ActivityCard({ a, day, onEditSession }: { a: Activity; day: string; onE
             const done = items.filter(isDone).length;
             const overdue = items.filter((d) => isOverdue(d)).length;
             return (
-              <li key={sh.id} className={row}>
+              <li key={sh.id} className={row} onClick={() => router.push(`/admin/sponsor/?s=${encodeURIComponent(sh.sponsor)}#${sh.id}`)}>
                 <span className="text-muted-foreground">Sponsor</span>
                 <Link className="font-medium hover:underline" href={`/admin/sponsor/?s=${encodeURIComponent(sh.sponsor)}#${sh.id}`}>
                   {sh.sponsor}
@@ -176,7 +180,7 @@ function ActivityCard({ a, day, onEditSession }: { a: Activity; day: string; onE
             );
           })}
           {sessions.map((s) => (
-            <li key={s.id} className={row}>
+            <li key={s.id} className={row} onClick={() => onEditSession(s)}>
               <span className="tabular-nums">
                 {formatTime(s.start)} to {formatTime(s.end)}
               </span>
@@ -185,16 +189,14 @@ function ActivityCard({ a, day, onEditSession }: { a: Activity; day: string; onE
                 {s.speakerIds.map((id, i) => (
                   <React.Fragment key={id}>
                     {i > 0 && ", "}
-                    <Link className="hover:underline" href={`/admin/speaker/?id=${id}`}>
+                    <Link className="hover:underline" href={`/admin/speaker/?id=${id}`} onClick={stop}>
                       {state.participants.find((p) => p.id === id)?.name}
                     </Link>
                   </React.Fragment>
                 ))}
               </span>
               <span className="text-right">
-                <Button variant="ghost" size="sm" className="h-7 px-2" onClick={() => onEditSession(s)}>
-                  Edit
-                </Button>
+                <span className="text-muted-foreground text-xs">Edit</span>
               </span>
             </li>
           ))}

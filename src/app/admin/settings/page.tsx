@@ -8,6 +8,7 @@ import { deliverablesFor, ownerLabel, personName, useStore } from "@/lib/store";
 import { PageHeader, RequireRole } from "@/components/app-shell";
 import { ADMIN_TYPE_LABEL, AddPerson, CopyLink, GROUP_LABEL, ROLE_LABEL } from "@/components/add-person";
 import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
 import { Card } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -197,7 +198,7 @@ function Packages() {
               const users = kind === "sponsor" ? sold.length : state.sessions.filter((s) => s.activityId === a.id).length;
               const fx = (ids: string[]) => ids.map((id) => a.fixtures.find((f) => f.id === id)?.name).filter(Boolean).join(", ");
               return (
-                <Card key={pk.id} className="gap-3 px-6">
+                <Card key={pk.id} className={cn("gap-3 px-6", can && "hover:bg-muted/30 cursor-pointer")} onClick={() => can && setEditing({ kind, pk })}>
                   <div className="flex items-start justify-between gap-2">
                     <div>
                       <p className="font-semibold">{pk.name}</p>
@@ -267,7 +268,7 @@ function Activities() {
           {state.activities
             .filter((a) => a.venue === v)
             .map((a) => (
-              <Card key={a.id} className="gap-2 px-6">
+              <Card key={a.id} className={cn("gap-2 px-6", can && "hover:bg-muted/30 cursor-pointer")} onClick={() => can && setEditing({ a })}>
                 <div className="flex items-start justify-between gap-2">
                   <div>
                     <p className="font-semibold">

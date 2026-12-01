@@ -50,7 +50,8 @@ export function Samples({ items, title = "What it looks like" }: { items?: Sampl
   const [open, setOpen] = React.useState<{ s: SampleImage; url: string } | null>(null);
   if (!items?.length) return null;
   return (
-    <div className="space-y-2">
+    // Samples can sit inside a clickable card. Keep their clicks, and the preview's, to themselves.
+    <div className="space-y-2" onClick={(e) => e.stopPropagation()}>
       <p className="text-sm font-medium">{title}</p>
       <div className="flex flex-wrap gap-3">
         {items.map((s) => (
