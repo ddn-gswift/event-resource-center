@@ -45,7 +45,7 @@ Their tasks show one of four states: To do, With DDN, Done or Overdue. Admins se
 - **Screen setup.** Play a loop, bring a laptop, or use our Mac mini.
 - **Video loop.** One loop, like the 3 Compute Cafe TVs.
 - **Messaging and graphics.** What a "we build" fixture should say, plus any graphics.
-- **Proofs.** We post a proof and the sponsor approves it or asks for changes.
+- **Proofs.** We post a proof and the sponsor approves it or asks for changes. A "we build" fixture can list pieces to proof separately (After Dark floors: mirrors, coasters, table tents, gobo). The task holds one proof per piece, each approved on its own, and is done when every piece is approved.
 - **Proof of performance.** A POP request before the show, with room for exact slides or wording. Admins can upload and send POP any time. Sponsors and speakers see it once the event is marked wrapped.
 
 Each task shows its own guidelines. Sessions have to fit inside their activity's times, and sessions in the same activity can't overlap.

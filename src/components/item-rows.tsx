@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { DueText, StatusBadge } from "@/components/status";
-import { isDone, kitProgress } from "@/lib/rules";
+import { isDone, kitProgress, partProgress } from "@/lib/rules";
 import type { Deliverable } from "@/lib/types";
 
 /** Compact list of deliverables: label, due, status. Each row opens the item. */
@@ -11,7 +11,8 @@ export function ItemRows({ items, sublabel }: { items: Deliverable[]; sublabel?:
       {items.map((d) => {
         // Show "2 of 4 in" only while something is still missing.
         const kit = (d.slots?.length || d.type === "profile") && !isDone(d) ? kitProgress(d) : null;
-        const sub = [sublabel?.(d), kit && kit.filled < kit.total ? `${kit.filled} of ${kit.total} in` : undefined].filter(Boolean).join(" · ");
+        const pp = d.parts?.length && !isDone(d) ? partProgress(d) : null;
+        const sub = [sublabel?.(d), kit && kit.filled < kit.total ? `${kit.filled} of ${kit.total} in` : undefined, pp ? `${pp.approved} of ${pp.total} approved` : undefined].filter(Boolean).join(" · ");
         return (
           <li key={d.id}>
             {/* Fixed columns so every row's date starts in the same place. */}

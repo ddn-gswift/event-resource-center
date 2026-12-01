@@ -44,7 +44,14 @@ function fixtureTasks(f: Fixture): Omit<PackageItem, "dueDate">[] {
   }
   const out: Omit<PackageItem, "dueDate">[] = [];
   if (f.needsContent) out.push({ key: `${f.id}:content`, fixtureId: f.id, type: "content_brief", label: `${f.name}: messaging and graphics` });
-  out.push({ key: `${f.id}:proof`, fixtureId: f.id, type: "proof", label: `${f.name} proof`, guidelines: f.guidelines });
+  out.push({
+    key: `${f.id}:proof`,
+    fixtureId: f.id,
+    type: "proof",
+    label: f.proofParts?.length ? `${f.name} proofs` : `${f.name} proof`,
+    guidelines: f.guidelines,
+    parts: f.proofParts?.length ? f.proofParts : undefined,
+  });
   return out;
 }
 
@@ -106,6 +113,7 @@ function make(ctx: Ctx, id: string, owner: { type: Deliverable["ownerType"]; id:
     reviewerId,
     formats: it.formats,
     slots: it.slots,
+    parts: it.parts,
     guidelines: it.guidelines,
     templates: it.templates,
     submissions: [],

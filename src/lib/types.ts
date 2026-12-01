@@ -77,6 +77,8 @@ export interface Fixture {
   needsContent?: boolean;
   /** How many sponsors it can be sold to (12 Promenade tables, 1 LED Column). */
   quantity: number;
+  /** For build fixtures with several pieces (mirrors, coasters, gobo): one proof each, approved on its own. */
+  proofParts?: string[];
   formats?: string[];
   guidelines?: string[];
   /** Template downloads for the sponsor, like the wrap artwork template. */
@@ -129,6 +131,7 @@ export interface Session {
 
 /** One task in a package. Generated from fixtures for sponsors; fixed for speakers. */
 export interface PackageItem {
+  parts?: string[];
   /** Stable key, so date changes in the package reach tasks already created from it. */
   key: string;
   type: DeliverableType;
@@ -218,7 +221,11 @@ export interface Submission {
   isProof?: boolean;
   note?: string;
   slot?: KitSlot;
+  /** Which piece of a multi-part proof this belongs to. */
+  part?: string;
 }
+
+export type PartStatus = "proof_ready" | "approved" | "changes_requested";
 
 export interface Comment {
   id: string;
@@ -228,6 +235,8 @@ export interface Comment {
 }
 
 export interface Deliverable {
+  parts?: string[];
+  partStatus?: Record<string, PartStatus>;
   id: string;
   eventId: string;
   ownerType: "session" | "sponsorship";

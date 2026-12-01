@@ -291,7 +291,7 @@ function Activities() {
                       <li key={f.id} className="grid gap-2 border-t py-1.5 sm:grid-cols-[minmax(0,1fr)_14rem_6rem]">
                         <span>{f.name}</span>
                         <span className="text-muted-foreground">
-                          {f.kind === "build" ? `We build${f.needsContent ? ", needs messaging and graphics" : ""}` : `They supply ${f.supplies === "screen" ? "a screen setup" : f.supplies === "loop" ? "a video loop" : "artwork"}`}
+                          {f.kind === "build" ? `We build${f.needsContent ? ", needs messaging and graphics" : ""}${f.proofParts?.length ? `. Proofs: ${f.proofParts.join(", ")}` : ""}` : `They supply ${f.supplies === "screen" ? "a screen setup" : f.supplies === "loop" ? "a video loop" : "artwork"}`}
                         </span>
                         <span className="text-muted-foreground">x {f.quantity}</span>
                       </li>

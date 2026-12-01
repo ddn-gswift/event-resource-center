@@ -9,6 +9,7 @@ import { RequireRole } from "@/components/app-shell";
 import { DueText, StatusBadge } from "@/components/status";
 import { FileList } from "@/components/file-list";
 import { SpeakerGuidelinesButton, TaskGuidelines } from "@/components/included";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -33,7 +34,7 @@ import {
   STATUS_LABEL,
   TYPE_INFO,
 } from "@/lib/rules";
-import type { Deliverable, DeliverableType, KitSlot, Participant, Status, Submission, SubmissionContent } from "@/lib/types";
+import type { PartStatus, Deliverable, DeliverableType, KitSlot, Participant, Status, Submission, SubmissionContent } from "@/lib/types";
 
 type Accept = (c: SubmissionContent, file?: File) => void;
 
@@ -404,22 +405,53 @@ function DemoBlock({ d, canSubmit, canDelete }: { d: Deliverable; canSubmit: boo
 }
 
 function ProofBlock({ d, isAdmin }: { d: Deliverable; isAdmin: boolean }) {
+  if (d.parts?.length) {
+    return (
+      <div className="space-y-4">
+        <p className="text-muted-foreground text-sm">Each piece is approved on its own.</p>
+        {d.parts.map((part) => (
+          <ProofPart key={part} d={d} part={part} isAdmin={isAdmin} />
+        ))}
+      </div>
+    );
+  }
+  return <ProofPart d={d} isAdmin={isAdmin} />;
+}
+
+const PART_LABEL: Record<PartStatus, string> = { proof_ready: "Ready to review", approved: "Approved", changes_requested: "Changes requested" };
+
+/** One proof: the files DDN posted, approve or ask for changes, and a place for DDN to post the next version. */
+function ProofPart({ d, part, isAdmin }: { d: Deliverable; part?: string; isAdmin: boolean }) {
   const store = useStore();
   const [comment, setComment] = React.useState("");
   const [asking, setAsking] = React.useState(false);
-  const proofs = d.submissions.filter((s) => s.isProof);
+  const proofs = d.submissions.filter((s) => s.isProof && (part ? s.part === part : !s.part));
+  const state: PartStatus | undefined = part ? d.partStatus?.[part] : d.status === "proof_ready" ? "proof_ready" : undefined;
+  const ready = part ? state === "proof_ready" : d.status === "proof_ready";
+  const approve = () => (part ? store.setPartStatus(d.id, part, "approved") : store.setStatus(d.id, "approved", "Approved by sponsor."));
+  const askChanges = (text: string) => (part ? store.setPartStatus(d.id, part, "changes_requested", text) : store.setStatus(d.id, "changes_requested", text));
 
   return (
-    <div className="space-y-4">
+    <div className={part ? "space-y-3 rounded-md border p-3" : "space-y-4"}>
+      {part && (
+        <div className="flex items-center justify-between gap-2">
+          <p className="font-medium">{part}</p>
+          {state && (
+            <Badge variant={state === "approved" ? "secondary" : "outline"} className={state === "changes_requested" ? "border-amber-300 text-amber-800" : undefined}>
+              {PART_LABEL[state]}
+            </Badge>
+          )}
+        </div>
+      )}
       {proofs.length ? (
         <FileList subs={proofs} currentLabel="Latest proof" canDelete={() => isAdmin} onDelete={(s) => store.deleteSubmission(d.id, s.id)} />
       ) : (
-        <p className="text-muted-foreground text-sm">DDN hasn&apos;t posted a proof yet.</p>
+        <p className="text-muted-foreground text-sm">DDN hasn&apos;t posted {part ? "this proof" : "a proof"} yet.</p>
       )}
 
-      {!isAdmin && d.status === "proof_ready" && !asking && (
+      {!isAdmin && ready && !asking && (
         <div className="flex flex-wrap gap-2">
-          <Button onClick={() => store.setStatus(d.id, "approved", "Approved by sponsor.")}>Approve proof</Button>
+          <Button onClick={approve}>{part ? `Approve ${part.toLowerCase()}` : "Approve proof"}</Button>
           <Button variant="outline" onClick={() => setAsking(true)}>
             Request changes
           </Button>
@@ -430,13 +462,13 @@ function ProofBlock({ d, isAdmin }: { d: Deliverable; isAdmin: boolean }) {
           className="space-y-2"
           onSubmit={(e) => {
             e.preventDefault();
-            store.setStatus(d.id, "changes_requested", comment);
+            askChanges(comment);
             setAsking(false);
             setComment("");
           }}
         >
-          <Label htmlFor="changes">What needs to change?</Label>
-          <Textarea id="changes" required value={comment} onChange={(e) => setComment(e.target.value)} />
+          <Label htmlFor={`changes-${part ?? "proof"}`}>What needs to change?</Label>
+          <Textarea id={`changes-${part ?? "proof"}`} required value={comment} onChange={(e) => setComment(e.target.value)} />
           <div className="flex gap-2">
             <Button type="submit">Send changes</Button>
             <Button type="button" variant="ghost" onClick={() => setAsking(false)}>
@@ -449,7 +481,7 @@ function ProofBlock({ d, isAdmin }: { d: Deliverable; isAdmin: boolean }) {
       {isAdmin && (
         <div className="space-y-2">
           <p className="text-sm font-medium">{proofs.length ? "Post a revised proof" : "Post proof for approval"}</p>
-          <FileOrLink checkAs="proof" deliverableId={d.id} hasFile={proofs.length > 0} onAccepted={(c, f) => store.postProof(d.id, c, undefined, f)} />
+          <FileOrLink checkAs="proof" deliverableId={d.id} hasFile={proofs.length > 0} onAccepted={(c, f) => store.postProof(d.id, c, undefined, f, part)} />
         </div>
       )}
     </div>

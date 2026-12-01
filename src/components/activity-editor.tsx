@@ -37,7 +37,7 @@ export function ActivityEditor({ initial, onClose }: { initial?: Activity; onClo
           className="space-y-5"
           onSubmit={(e) => {
             e.preventDefault();
-            saveActivity({ ...a, name: a.name.trim(), venue: a.venue.trim(), place: a.place.trim(), fixtures: a.fixtures.filter((f) => f.name.trim()).map((f) => ({ ...f, guidelines: f.guidelines?.map((g) => g.trim()).filter(Boolean) })) });
+            saveActivity({ ...a, name: a.name.trim(), venue: a.venue.trim(), place: a.place.trim(), fixtures: a.fixtures.filter((f) => f.name.trim()).map((f) => ({ ...f, guidelines: f.guidelines?.map((g) => g.trim()).filter(Boolean), proofParts: f.proofParts?.map((x) => x.trim()).filter(Boolean) })) });
             onClose();
           }}
         >
@@ -136,6 +136,15 @@ export function ActivityEditor({ initial, onClose }: { initial?: Activity; onClo
                     value={(f.guidelines ?? []).join("\n")}
                     onChange={(e) => setFixture(i, { guidelines: e.target.value.split("\n") })}
                   />
+                  {f.kind === "build" && (
+                    <Input
+                      className="text-xs"
+                      aria-label="Pieces to proof"
+                      placeholder="Pieces to proof separately, comma separated (optional). For example: Mirrors, Coasters, Gobo"
+                      value={(f.proofParts ?? []).join(", ")}
+                      onChange={(e) => setFixture(i, { proofParts: e.target.value ? e.target.value.split(",").map((x) => x.trimStart()) : undefined })}
+                    />
+                  )}
                   {f.kind === "supply" && f.supplies === "artwork" && (
                     <Input
                       className="text-xs"

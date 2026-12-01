@@ -2,7 +2,7 @@ import { addDays, today } from "./rules";
 import { sessionItems, sponsorPackageItems, sponsorshipItems } from "./generate";
 import type { Activity, AppState, Deliverable, DeliverableType, EventRecord, KitSlot, LogEntry, PackageItem, PackageTemplate, Participant, Session, Sponsorship, SubmissionContent } from "./types";
 
-export const STATE_VERSION = 14;
+export const STATE_VERSION = 15;
 
 const basePath = process.env.NEXT_PUBLIC_BASE_PATH || "";
 
@@ -196,6 +196,7 @@ export function buildSeed(): AppState {
           kind: "build" as const,
           needsContent: false,
           quantity: 1,
+          proofParts: ["Mirrors", "Coasters", "Table tents", "Gobo"],
           guidelines: ["Mirrors, coasters, table tents and the gobo, signed \"DDN After Dark, supported by\" your name.", "We build it from your brand files and send a proof."],
         })),
         { id: "f_cocktail", name: "Signature cocktail", kind: "build", needsContent: true, quantity: 1, guidelines: ["A cocktail named for you, on every bar menu and the bar signage.", "Suggest a name, or leave it to us. Tell us any flavor or color to match your brand."] },
@@ -442,6 +443,15 @@ export function buildSeed(): AppState {
   submit(d, "sc_brandt", { kind: "form", fields: { Messaging: "Headline: Contoso and DDN, data at the speed of AI. Show our new Atlas server render if it fits." } }, ago(4));
   submit(d, "sc_brandt", file("Contoso_Atlas_render.png", 4_200_000, "image/png", 3840, 2160), ago(4));
   d.status = "submitted";
+
+  // Contoso Floor 3: four pieces to approve. Mirrors approved, gobo waiting on them.
+  d = find("sh_contoso_floor", "proof");
+  submit(d, "p_admin_brand", file("AfterDark_F3_Mirrors_Contoso_v1.pdf", 1_400_000, "application/pdf"), ago(3, 14), true);
+  d.submissions[d.submissions.length - 1].part = "Mirrors";
+  submit(d, "p_admin_brand", file("AfterDark_F3_Gobo_Contoso_v1.png", 900_000, "image/png", 2048, 2048), ago(1, 16), true);
+  d.submissions[d.submissions.length - 1].part = "Gobo";
+  d.partStatus = { Mirrors: "approved", Gobo: "proof_ready" };
+  d.status = "proof_ready";
 
   // Speakers
   d = find("s_th1", "deck");

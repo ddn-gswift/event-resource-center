@@ -1,4 +1,4 @@
-import type { Deliverable, DeliverableType, FileMeta, KitSlot, PackageTemplate, Participant, Status } from "./types";
+import type { PartStatus, Deliverable, DeliverableType, FileMeta, KitSlot, PackageTemplate, Participant, Status } from "./types";
 
 // ---------- Dates (YYYY-MM-DD strings, compared lexically) ----------
 
@@ -223,6 +223,23 @@ export function isPopUnlocked(ev: { endDate: string; wrapped?: boolean }) {
 }
 
 /** Who holds the next move on a deliverable. */
+/**
+ * A proof with several pieces rolls up to one status: anything waiting on the sponsor comes first,
+ * then anything DDN has to redo. Approved once every piece is approved.
+ */
+export function rollUpParts(parts: string[], ps: Record<string, PartStatus>): Status {
+  const v = parts.map((p) => ps[p]);
+  if (v.includes("proof_ready")) return "proof_ready";
+  if (v.includes("changes_requested")) return "changes_requested";
+  if (v.length && v.every((x) => x === "approved")) return "approved";
+  return "not_started";
+}
+
+export function partProgress(d: Deliverable) {
+  const parts = d.parts ?? [];
+  return { total: parts.length, approved: parts.filter((p) => d.partStatus?.[p] === "approved").length };
+}
+
 export function nextMove(d: Deliverable): "participant" | "ddn" | "done" {
   if (isDone(d)) return "done";
   if (d.type === "pop_report") return "ddn";

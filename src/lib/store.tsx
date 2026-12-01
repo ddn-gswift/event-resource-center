@@ -2,10 +2,10 @@
 
 import * as React from "react";
 import { buildSeed, STATE_VERSION } from "./seed";
-import { canEditPackage, isComplete, isSuperAdmin, KIT_SLOTS, today } from "./rules";
+import { rollUpParts, canEditPackage, isComplete, isSuperAdmin, KIT_SLOTS, today } from "./rules";
 import { clearFiles, deleteFile, putFile } from "./files";
 import { inventoryConflicts, itemsAddedByPackage, sessionItems, sponsorshipItems } from "./generate";
-import type { Activity, AppState, Deliverable, EventRecord, KitSlot, PackageTemplate, Participant, Session, Sponsorship, Status, SubmissionContent } from "./types";
+import type { PartStatus, Activity, AppState, Deliverable, EventRecord, KitSlot, PackageTemplate, Participant, Session, Sponsorship, Status, SubmissionContent } from "./types";
 
 // Mock backend. Everything lives in this browser's localStorage. Each action
 // here maps to one future Supabase call (insert, update, storage upload,
@@ -52,7 +52,8 @@ interface Store {
   /** Returns why it can't be deleted, or null when it was. */
   deleteActivity: (id: string) => string | null;
   deliverPop: (deliverableId: string) => void;
-  postProof: (deliverableId: string, content: SubmissionContent, note?: string, file?: File) => void;
+  postProof: (deliverableId: string, content: SubmissionContent, note?: string, file?: File, part?: string) => void;
+  setPartStatus: (deliverableId: string, part: string, status: PartStatus, comment?: string) => void;
   setStatus: (deliverableId: string, status: Status, comment?: string) => void;
   addComment: (deliverableId: string, text: string) => void;
   reopen: (deliverableId: string) => void;
@@ -295,8 +296,16 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       if (!isSuperAdmin(me)) return;
       update((s) => {
         const exists = s.activities.some((a) => a.id === activity.id);
+        // A fixture's pieces reach proof tasks already made from it.
+        const partsFor = (fixtureId?: string) => {
+          const f = activity.fixtures.find((x) => x.id === fixtureId);
+          return f?.proofParts?.length ? f.proofParts : undefined;
+        };
+        const touched = (fixtureId?: string) => activity.fixtures.some((x) => x.id === fixtureId);
+        const deliverables = s.deliverables.map((d) => (d.type === "proof" && touched(d.fixtureId) ? { ...d, parts: partsFor(d.fixtureId) } : d));
+        const packages = s.packages.map((p) => (p.activityId === activity.id ? { ...p, items: p.items.map((it) => (it.type === "proof" ? { ...it, parts: partsFor(it.fixtureId) } : it)) } : p));
         return logEntry(
-          { ...s, activities: exists ? s.activities.map((a) => (a.id === activity.id ? activity : a)) : [...s.activities, activity] },
+          { ...s, deliverables, packages, activities: exists ? s.activities.map((a) => (a.id === activity.id ? activity : a)) : [...s.activities, activity] },
           `${exists ? "Changed" : "Added"} activity "${activity.name}"`
         );
       });
@@ -354,19 +363,41 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         return logEntry(patchDeliverable(s, id, (x) => ({ ...x, submissions, status })), "Deleted file", id, name);
       });
     },
-    postProof(id, content, note, file) {
+    postProof(id, content, note, file, part) {
       const subId = uid("sub");
       if (file) putFile(subId, file);
       update((s) =>
         logEntry(
-          patchDeliverable(s, id, (d) => ({
-            ...d,
-            status: "proof_ready",
-            submissions: [...d.submissions, { id: subId, at: now(), by: me!.id, content, note, isProof: true }],
-          })),
-          "Posted proof",
+          patchDeliverable(s, id, (d) => {
+            const partStatus = part ? { ...d.partStatus, [part]: "proof_ready" as const } : d.partStatus;
+            return {
+              ...d,
+              partStatus,
+              status: part && d.parts ? rollUpParts(d.parts, partStatus ?? {}) : "proof_ready",
+              submissions: [...d.submissions, { id: subId, at: now(), by: me!.id, content, note, isProof: true, part }],
+            };
+          }),
+          part ? `Posted proof: ${part}` : "Posted proof",
           id,
           content.kind === "file" ? content.name : undefined
+        )
+      );
+    },
+    setPartStatus(id, part, status, comment) {
+      update((s) =>
+        logEntry(
+          patchDeliverable(s, id, (d) => {
+            const partStatus = { ...d.partStatus, [part]: status };
+            return {
+              ...d,
+              partStatus,
+              status: rollUpParts(d.parts ?? [], partStatus),
+              comments: comment ? [...d.comments, { id: uid("c"), at: now(), by: me!.id, text: `${part}: ${comment}` }] : d.comments,
+            };
+          }),
+          `${part}: ${status === "approved" ? "approved" : status === "changes_requested" ? "changes requested" : "proof ready"}`,
+          id,
+          comment
         )
       );
     },
