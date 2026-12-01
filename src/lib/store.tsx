@@ -2,10 +2,10 @@
 
 import * as React from "react";
 import { buildSeed, STATE_VERSION } from "./seed";
-import { rollUpParts, canEditPackage, isComplete, isSuperAdmin, KIT_SLOTS, today } from "./rules";
+import { rollUpReviews, reviewPieces, REVIEW_LABEL, rollUpParts, canEditPackage, isSuperAdmin, KIT_SLOTS, today } from "./rules";
 import { clearFiles, deleteFile, putFile } from "./files";
 import { inventoryConflicts, itemsAddedByPackage, sessionItems, sponsorshipItems } from "./generate";
-import type { PartStatus, Activity, AppState, Deliverable, EventRecord, KitSlot, PackageTemplate, Participant, Session, Sponsorship, Status, SubmissionContent } from "./types";
+import type { UploadReview, PartStatus, Activity, AppState, Deliverable, EventRecord, KitSlot, PackageTemplate, Participant, Session, Sponsorship, Status, SubmissionContent } from "./types";
 
 // Mock backend. Everything lives in this browser's localStorage. Each action
 // here maps to one future Supabase call (insert, update, storage upload,
@@ -58,6 +58,8 @@ interface Store {
   deliverPop: (deliverableId: string) => void;
   postProof: (deliverableId: string, content: SubmissionContent, note?: string, file?: File, part?: string) => void;
   setPartStatus: (deliverableId: string, part: string, status: PartStatus, comment?: string) => void;
+  /** DDN approves or sends back one upload. The task status follows. */
+  reviewUpload: (deliverableId: string, submissionId: string, status: UploadReview["status"], note?: string) => void;
   setStatus: (deliverableId: string, status: Status, comment?: string) => void;
   addComment: (deliverableId: string, text: string) => void;
   reopen: (deliverableId: string) => void;
@@ -370,13 +372,8 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         const d = s.deliverables.find((x) => x.id === id)!;
         const replacing = d.submissions.some((x) => !x.isProof && x.slot === slot);
         const submissions = [...d.submissions, { id: subId, at: now(), by: me!.id, content, note, slot }];
-        let status: Status = d.status;
-        // Goes to review once everything the item asks for is in. POP files are sent separately.
-        if (d.type !== "pop_report") {
-          if (isComplete({ ...d, submissions })) status = "submitted";
-          // Changed but not finished (a new demo setup still needs its loop): back to not started.
-          else if (status !== "changes_requested") status = "not_started";
-        }
+        // Status follows from what's in and how DDN reviewed it. A new upload replaces the reviewed one. POP files are sent separately.
+        const status: Status = d.type === "pop_report" ? d.status : rollUpReviews({ ...d, submissions });
         const next = patchDeliverable(s, id, (x) => ({ ...x, status, submissions }));
         const what = slot ? KIT_SLOTS[slot].label : undefined;
         const action = d.type === "pop_report" ? "Added POP file" : `${replacing ? "Replaced" : "Submitted"}${what ? ` ${what.toLowerCase()}` : ""}`;
@@ -393,8 +390,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         if (gone?.isProof) {
           if (!submissions.some((x) => x.isProof)) status = "not_started";
         } else if (d.type !== "pop_report") {
-          // Something is missing again: back to not started, unless changes were already requested.
-          if (!isComplete({ ...d, submissions }) && status !== "changes_requested") status = "not_started";
+          status = rollUpReviews({ ...d, submissions });
         }
         const name = gone?.content.kind === "file" ? gone.content.name : gone?.content.kind === "link" ? gone.content.url : undefined;
         return logEntry(patchDeliverable(s, id, (x) => ({ ...x, submissions, status })), "Deleted file", id, name);
@@ -419,6 +415,19 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
           content.kind === "file" ? content.name : undefined
         )
       );
+    },
+    reviewUpload(id, subId, status, note) {
+      update((s) => {
+        const d = s.deliverables.find((x) => x.id === id)!;
+        const piece = reviewPieces(d).find((p) => p.sub?.id === subId);
+        const submissions = d.submissions.map((x) => (x.id === subId ? { ...x, review: { status, note, by: me!.id, at: now() } } : x));
+        const nextStatus = rollUpReviews({ ...d, submissions });
+        // Sent back after the due date: open it again so they can fix it.
+        const reopened = d.reopened || (nextStatus === "changes_requested" && today() > d.dueDate);
+        const comments = note ? [...d.comments, { id: uid("c"), at: now(), by: me!.id, text: `${piece?.label ?? "Upload"}: ${note}` }] : d.comments;
+        const next = patchDeliverable(s, id, (x) => ({ ...x, submissions, status: nextStatus, reopened, comments }));
+        return logEntry(next, `${piece?.label ?? "Upload"}: ${REVIEW_LABEL[status].toLowerCase()}`, id, note);
+      });
     },
     setPartStatus(id, part, status, comment) {
       update((s) =>

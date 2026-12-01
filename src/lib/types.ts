@@ -237,6 +237,15 @@ export interface Submission {
   slot?: KitSlot;
   /** Which piece of a multi-part proof this belongs to. */
   part?: string;
+  /** DDN's review of this upload. The task's status follows from the reviews. */
+  review?: UploadReview;
+}
+
+export interface UploadReview {
+  status: "approved" | "approved_with_changes" | "changes_requested";
+  note?: string;
+  by: string;
+  at: string;
 }
 
 export type PartStatus = "proof_ready" | "approved" | "changes_requested";

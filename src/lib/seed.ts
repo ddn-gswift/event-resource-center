@@ -1,8 +1,8 @@
-import { addDays, today } from "./rules";
+import { addDays, reviewPieces, rollUpReviews, today } from "./rules";
 import { sessionItems, sponsorPackageItems, sponsorshipItems } from "./generate";
 import type { Activity, AppState, Deliverable, DeliverableType, EventRecord, KitSlot, LogEntry, PackageItem, PackageTemplate, Participant, Session, Sponsorship, SubmissionContent } from "./types";
 
-export const STATE_VERSION = 18;
+export const STATE_VERSION = 19;
 
 const basePath = process.env.NEXT_PUBLIC_BASE_PATH || "";
 
@@ -421,8 +421,18 @@ export function buildSeed(): AppState {
     d.submissions.push({ id: `sub${++sub}`, at, by, content, isProof, slot });
     log.push({ id: `l${log.length + 1}`, at, by, action: isProof ? "Posted proof" : slot ? `Uploaded ${slot.replace("_", " ")}` : "Submitted", deliverableId: d.id });
   };
-  const status = (d: Deliverable, s: Deliverable["status"], by: string, at: string, comment?: string) => {
-    d.status = s;
+  // Reviews are per upload. Approving marks every piece; sending back marks one piece (the last, unless named) and approves the rest.
+  const status = (d: Deliverable, s: Deliverable["status"], by: string, at: string, comment?: string, pieceKey?: string) => {
+    const pieces = reviewPieces(d);
+    if (pieces.length && (s === "approved" || s === "approved_with_changes" || s === "changes_requested")) {
+      const target = s === "changes_requested" ? (pieces.find((p) => p.key === pieceKey) ?? [...pieces].reverse().find((p) => p.sub)) : undefined;
+      for (const p of pieces) {
+        if (!p.sub) continue;
+        const st = s === "changes_requested" ? (p === target ? "changes_requested" : "approved") : s;
+        p.sub.review = { status: st, note: p === target || (s === "approved_with_changes" && p === pieces[pieces.length - 1]) ? comment : undefined, by, at };
+      }
+      d.status = rollUpReviews(d);
+    } else d.status = s;
     if (comment) d.comments.push({ id: `c${d.comments.length + 1}${d.id}`, at, by, text: comment });
     log.push({ id: `l${log.length + 1}`, at, by, action: `Set status: ${s.replace(/_/g, " ")}`, deliverableId: d.id, detail: comment });
   };
@@ -434,7 +444,7 @@ export function buildSeed(): AppState {
   submit(d, "sc_ng", file("StratusCloud_logo_fullcolor.svg", 18_400, "image/svg+xml"), ago(9), false, "logo_full");
   submit(d, "sc_ng", file("StratusCloud_logo_white.png", 410_000, "image/png", 2400, 400), ago(9), false, "logo_knockout");
   submit(d, "sc_carter", { kind: "link", url: "https://drive.example.com/stratus-cloud-brand-guidelines" }, ago(7), false, "guidelines");
-  status(d, "changes_requested", "p_admin_brand", ago(6), "The full color logo and guidelines are good. The white logo is the color mark on a transparent background. We need an all-white version.");
+  status(d, "changes_requested", "p_admin_brand", ago(6), "The full color logo and guidelines are good. The white logo is the color mark on a transparent background. We need an all-white version.", "logo_knockout");
   d.reopened = true;
   d = find("sh_stratus_demo", "demo_content");
   submit(d, "sc_carter", { kind: "form", fields: { Setup: "Own laptop", Equipment: "MacBook Pro, USB-C to HDMI", Staff: "Ben Carter, plus one SE each day" } }, ago(3));

@@ -19,7 +19,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { NativeSelect } from "@/components/ui/native-select";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
-import { isOverdue,
+import { reviewPieces, REVIEW_LABEL, describeContent, isOverdue,
   checkFile,
   checkLink,
   demoChoice,
@@ -35,7 +35,7 @@ import { isOverdue,
   STATUS_LABEL,
   TYPE_INFO,
 } from "@/lib/rules";
-import type { PartStatus, Deliverable, DeliverableType, KitSlot, Participant, Status, Submission, SubmissionContent } from "@/lib/types";
+import type { UploadReview, PartStatus, Deliverable, DeliverableType, KitSlot, Participant, Status, Submission, SubmissionContent } from "@/lib/types";
 
 type Accept = (c: SubmissionContent, file?: File) => void;
 
@@ -194,6 +194,24 @@ function FormInput({ d, viewer, onAccepted, compact }: { d: Deliverable; viewer:
 
 // ---------- Blocks per item kind ----------
 
+const MAX_POP_REFS = 3;
+
+/** POP request: up to 3 reference images showing what the proof needs, like the exact slide or the shot they want. */
+function PopReferences({ d, canSubmit, canDelete }: { d: Deliverable; canSubmit: boolean; canDelete: (s: Submission) => boolean }) {
+  const store = useStore();
+  const refs = d.submissions.filter((s) => !s.isProof && s.content.kind === "file");
+  return (
+    <div className="space-y-2 border-t pt-4">
+      <p className="font-medium">Reference images (optional, up to {MAX_POP_REFS})</p>
+      <p className="text-muted-foreground text-sm">Show us exactly what the proof needs: the slide that has to be on screen, the logo placement, the shot you want. PNG, JPG or WebP.</p>
+      {refs.length > 0 && <FileList subs={refs} currentLabel={null} canDelete={canDelete} onDelete={(s) => store.deleteSubmission(d.id, s.id)} />}
+      {canSubmit && refs.length < MAX_POP_REFS && (
+        <FileDrop checkAs="pop_form" formats={["png", "jpg", "jpeg", "webp"]} deliverableId={d.id} label={`Add image (${refs.length} of ${MAX_POP_REFS})`} onAccepted={(c, f) => store.submit(d.id, c, "Reference image", undefined, f)} />
+      )}
+    </div>
+  );
+}
+
 /** "We build" fixtures: the sponsor tells us the messaging and sends any graphics. We build it and post a proof. */
 function ContentBlock({ d, canSubmit, canDelete }: { d: Deliverable; canSubmit: boolean; canDelete: (s: Submission) => boolean }) {
   const store = useStore();
@@ -258,8 +276,9 @@ function KitBlock({ d, me, canSubmit, canDelete }: { d: Deliverable; me: Partici
         <div className="space-y-3 rounded-lg border p-4">
           <div className="flex items-center justify-between gap-2">
             <p className="font-medium">Name and title</p>
-            {hasDetails ? <CheckCircle2Icon className="size-4 text-emerald-600" /> : <span className="text-muted-foreground text-xs">Missing</span>}
+            {hasDetails ? details?.review ? null : <CheckCircle2Icon className="size-4 text-emerald-600" /> : <span className="text-muted-foreground text-xs">Missing</span>}
           </div>
+          <PieceNote sub={details} />
           {canSubmit ? (
             <FormInput d={d} viewer={me} compact onAccepted={(c) => store.submit(d.id, c)} />
           ) : details?.content.kind === "form" ? (
@@ -276,8 +295,9 @@ function KitBlock({ d, me, canSubmit, canDelete }: { d: Deliverable; me: Partici
           <div key={sl} className="space-y-2 rounded-lg border p-4">
             <div className="flex items-center justify-between gap-2">
               <p className="font-medium">{meta.label}</p>
-              {latest[sl] ? <CheckCircle2Icon className="size-4 text-emerald-600" /> : <span className="text-muted-foreground text-xs">Missing</span>}
+              {latest[sl] ? latest[sl]?.review ? null : <CheckCircle2Icon className="size-4 text-emerald-600" /> : <span className="text-muted-foreground text-xs">Missing</span>}
             </div>
+            <PieceNote sub={latest[sl]} />
             <p className="text-muted-foreground text-xs">{TYPE_INFO[meta.checkAs].rules}</p>
             <FileList subs={subs} canDelete={canDelete} onDelete={(s) => store.deleteSubmission(d.id, s.id)} />
             {canSubmit && (
@@ -695,6 +715,7 @@ function ItemView() {
 
               {(info.input === "file" || info.input === "file_or_link") && (
                 <>
+                  <PieceNote sub={own[own.length - 1]} />
                   <FileList subs={own} canDelete={canDelete} onDelete={(s) => store.deleteSubmission(d.id, s.id)} />
                   {isAdmin && own.length === 0 && <p className="text-muted-foreground text-sm">Nothing submitted yet.</p>}
                   {canSubmit && own.length > 0 && isDone(d) && <p className="text-muted-foreground text-sm">Already approved. A new version goes back for review.</p>}
@@ -704,8 +725,9 @@ function ItemView() {
 
               {info.input === "form" && (
                 <>
-                  {isAdmin && (own.length ? <FileList subs={own} canDelete={() => false} onDelete={() => {}} /> : <p className="text-muted-foreground text-sm">Nothing submitted yet.</p>)}
+                  {isAdmin && (own.length ? <FileList subs={own.filter((s) => s.content.kind === "form")} canDelete={() => false} onDelete={() => {}} /> : <p className="text-muted-foreground text-sm">Nothing submitted yet.</p>)}
                   {canSubmit && <FormInput d={d} viewer={me} onAccepted={submit} />}
+                  {d.type === "pop_form" && <PopReferences d={d} canSubmit={canSubmit} canDelete={canDelete} />}
                 </>
               )}
             </CardContent>
@@ -723,10 +745,91 @@ function ItemView() {
   );
 }
 
+/** One upload in the review panel: its current review, and approve, approve with edits, or send back. */
+function PieceReviewRow({ d, label, sub }: { d: Deliverable; label: string; sub?: Submission }) {
+  const store = useStore();
+  const [mode, setMode] = React.useState<null | "approved_with_changes" | "changes_requested">(null);
+  const [note, setNote] = React.useState("");
+  const r = sub?.review;
+  return (
+    <div className="space-y-2 rounded-md border p-3">
+      <div className="flex items-start justify-between gap-2">
+        <div className="min-w-0">
+          <p className="text-sm font-semibold">{label}</p>
+          <p className="text-muted-foreground truncate text-xs">{sub ? describeContent(sub.content) : "Not uploaded yet"}</p>
+        </div>
+        {r && <ReviewBadge status={r.status} />}
+      </div>
+      {sub && !mode && (
+        <div className="flex flex-wrap gap-1.5">
+          <Button size="sm" variant={r?.status === "approved" ? "secondary" : "default"} onClick={() => store.reviewUpload(d.id, sub.id, "approved")}>
+            Approve
+          </Button>
+          <Button size="sm" variant="outline" onClick={() => setMode("approved_with_changes")}>
+            Approve with edits
+          </Button>
+          <Button size="sm" variant="outline" onClick={() => setMode("changes_requested")}>
+            Send back
+          </Button>
+        </div>
+      )}
+      {sub && mode && (
+        <form
+          className="space-y-2"
+          onSubmit={(e) => {
+            e.preventDefault();
+            store.reviewUpload(d.id, sub.id, mode, note.trim() || undefined);
+            setMode(null);
+            setNote("");
+          }}
+        >
+          <Textarea
+            aria-label={mode === "changes_requested" ? "What needs to change" : "What we'll adjust"}
+            required={mode === "changes_requested"}
+            placeholder={mode === "changes_requested" ? "What needs to change" : "What we'll adjust on our side (optional)"}
+            value={note}
+            onChange={(e) => setNote(e.target.value)}
+          />
+          <div className="flex gap-2">
+            <Button type="submit" size="sm">
+              {mode === "changes_requested" ? "Send back" : "Approve with edits"}
+            </Button>
+            <Button type="button" size="sm" variant="ghost" onClick={() => setMode(null)}>
+              Cancel
+            </Button>
+          </div>
+        </form>
+      )}
+      {r?.note && <p className="text-muted-foreground text-xs">&ldquo;{r.note}&rdquo;</p>}
+    </div>
+  );
+}
+
+function ReviewBadge({ status }: { status: UploadReview["status"] }) {
+  const cls = status === "changes_requested" ? "border-amber-300 bg-amber-50 text-amber-800" : "border-emerald-200 bg-emerald-50 text-emerald-700";
+  return (
+    <Badge variant="outline" className={cls}>
+      {REVIEW_LABEL[status]}
+    </Badge>
+  );
+}
+
+/** What DDN said about one upload, shown to the participant next to it. */
+function PieceNote({ sub }: { sub?: Submission }) {
+  if (!sub?.review) return null;
+  return (
+    <div className="flex flex-wrap items-center gap-2 text-xs">
+      <ReviewBadge status={sub.review.status} />
+      {sub.review.note && <span className="text-muted-foreground">{sub.review.note}</span>}
+    </div>
+  );
+}
+
 function ReviewPanel({ d }: { d: Deliverable }) {
   const store = useStore();
   const { state } = store;
   const isProof = d.type === "proof";
+  const pieces = reviewPieces(d);
   const [status, setStatus] = React.useState<Status>(isProof ? d.status : REVIEW_STATUSES.includes(d.status) ? d.status : "in_review");
   const [comment, setComment] = React.useState("");
   const [due, setDue] = React.useState(d.dueDate);
@@ -740,40 +843,53 @@ function ReviewPanel({ d }: { d: Deliverable }) {
         <CardDescription>Reviewer: {personName(state, d.reviewerId) || "Unassigned"}</CardDescription>
       </CardHeader>
       <CardContent className="space-y-5">
-        <form
-          className="space-y-3"
-          onSubmit={(e) => {
-            e.preventDefault();
-            store.setStatus(d.id, status, comment.trim() || undefined);
-            setComment("");
-            setSaved(true);
-            setTimeout(() => setSaved(false), 2000);
-          }}
-        >
-          <div className="space-y-1.5">
-            <Label htmlFor="status">Status</Label>
-            <NativeSelect id="status" value={status} onChange={(e) => setStatus(e.target.value as Status)}>
-              {options.map((s) => (
-                <option key={s} value={s}>
-                  {STATUS_LABEL[s]}
-                </option>
-              ))}
-            </NativeSelect>
+        {pieces.length > 0 ? (
+          <div className="space-y-3">
+            <p className="text-sm">
+              <span className="font-semibold">Status: </span>
+              {STATUS_LABEL[d.status]}
+              <span className="text-muted-foreground block text-xs">Set by the reviews below. Approve each upload, or send it back.</span>
+            </p>
+            {pieces.map((p) => (
+              <PieceReviewRow key={p.key + (p.sub?.id ?? "")} d={d} label={p.label} sub={p.sub} />
+            ))}
           </div>
-          <div className="space-y-1.5">
-            <Label htmlFor="comment">Comment for the participant</Label>
-            <Textarea
-              id="comment"
-              value={comment}
-              required={status === "changes_requested"}
-              placeholder={status === "changes_requested" ? "Required: what needs to change" : "Optional"}
-              onChange={(e) => setComment(e.target.value)}
-            />
-          </div>
-          <Button type="submit" className="w-full">
-            {saved ? "Saved" : "Save review"}
-          </Button>
-        </form>
+        ) : (
+          <form
+            className="space-y-3"
+            onSubmit={(e) => {
+              e.preventDefault();
+              store.setStatus(d.id, status, comment.trim() || undefined);
+              setComment("");
+              setSaved(true);
+              setTimeout(() => setSaved(false), 2000);
+            }}
+          >
+            <div className="space-y-1.5">
+              <Label htmlFor="status">Status</Label>
+              <NativeSelect id="status" value={status} onChange={(e) => setStatus(e.target.value as Status)}>
+                {options.map((s) => (
+                  <option key={s} value={s}>
+                    {STATUS_LABEL[s]}
+                  </option>
+                ))}
+              </NativeSelect>
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="comment">Comment for the participant</Label>
+              <Textarea
+                id="comment"
+                value={comment}
+                required={status === "changes_requested"}
+                placeholder={status === "changes_requested" ? "Required: what needs to change" : "Optional"}
+                onChange={(e) => setComment(e.target.value)}
+              />
+            </div>
+            <Button type="submit" className="w-full">
+              {saved ? "Saved" : "Save review"}
+            </Button>
+          </form>
+        )}
 
         <div className="space-y-1.5 border-t pt-4">
           <Label htmlFor="due">Due date</Label>

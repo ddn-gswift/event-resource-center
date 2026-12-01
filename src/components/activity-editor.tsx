@@ -22,7 +22,8 @@ export function ActivityEditor({ initial, onClose }: { initial?: Activity; onClo
   const [error, setError] = React.useState("");
   const set = <K extends keyof Activity>(k: K, v: Activity[K]) => setA((x) => ({ ...x, [k]: v }));
   const setBlock = (i: number, patch: Partial<ScheduleBlock>) => set("schedule", a.schedule.map((b, j) => (j === i ? { ...b, ...patch } : b)));
-    const venues = [...new Set(state.activities.map((x) => x.venue))];
+  const venues = [...new Set(state.activities.map((x) => x.venue))];
+  const [newVenue, setNewVenue] = React.useState(false);
 
   return (
     <Dialog open onOpenChange={(v) => !v && onClose()}>
@@ -54,12 +55,31 @@ export function ActivityEditor({ initial, onClose }: { initial?: Activity; onClo
             </div>
             <div className="space-y-1.5">
               <Label htmlFor="a-venue">Venue</Label>
-              <Input id="a-venue" required list="a-venues" value={a.venue} onChange={(e) => set("venue", e.target.value)} placeholder="For example: DDN Booth 4211" />
-              <datalist id="a-venues">
+              <NativeSelect
+                id="a-venue"
+                required
+                value={newVenue ? "__new__" : a.venue}
+                onChange={(e) => {
+                  if (e.target.value === "__new__") {
+                    setNewVenue(true);
+                    set("venue", "");
+                  } else {
+                    setNewVenue(false);
+                    set("venue", e.target.value);
+                  }
+                }}
+              >
+                <option value="" disabled>
+                  Choose a venue
+                </option>
                 {venues.map((v) => (
-                  <option key={v} value={v} />
+                  <option key={v} value={v}>
+                    {v}
+                  </option>
                 ))}
-              </datalist>
+                <option value="__new__">New venue…</option>
+              </NativeSelect>
+              {newVenue && <Input aria-label="New venue name" required autoFocus value={a.venue} onChange={(e) => set("venue", e.target.value)} placeholder="For example: Celeste, 111 W Hubbard St" />}
             </div>
             <div className="space-y-1.5">
               <Label htmlFor="a-place">Where in the venue</Label>

@@ -4,7 +4,6 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useStore } from "@/lib/store";
 import { Button } from "@/components/ui/button";
-import { ThemeToggle } from "@/components/theme-toggle";
 import { cn } from "@/lib/utils";
 import { formatDate } from "@/lib/rules";
 
@@ -106,7 +105,6 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           )}
           <div className="ml-auto flex min-w-0 flex-wrap items-center justify-end gap-3">
             {canSwitch && <ViewSwitcher />}
-            <ThemeToggle className="rounded-md p-2 text-white/80 hover:bg-white/10 hover:text-white" />
             {me && (
               <>
                 <span className="hidden text-right text-sm leading-tight sm:block">

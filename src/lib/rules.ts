@@ -1,4 +1,4 @@
-import type { PartStatus, Deliverable, DeliverableType, FileMeta, KitSlot, PackageTemplate, Participant, Status } from "./types";
+import type { Submission, UploadReview, PartStatus, Deliverable, DeliverableType, FileMeta, KitSlot, PackageTemplate, Participant, Status } from "./types";
 
 // ---------- Dates (YYYY-MM-DD strings, compared lexically) ----------
 
@@ -159,8 +159,8 @@ export const TYPE_INFO: Record<DeliverableType, TypeInfo> = {
   pop_form: {
     label: "POP request",
     input: "form",
-    formats: [],
-    maxBytes: 0,
+    formats: ["png", "jpg", "jpeg", "webp"],
+    maxBytes: 25 * MB,
     rules: "Tell us what you need as proof after the show. If you need something specific captured, like a slide on screen or exact words said on stage, give us the exact slide or wording.",
   },
 };
@@ -216,13 +216,55 @@ export function isComplete(d: Pick<Deliverable, "type" | "slots" | "submissions"
     const k = kitProgress(d);
     return k.filled === k.total;
   }
-  if (d.type === "content_brief") return own.some((s) => s.content.kind === "form");
+  if (d.type === "content_brief" || d.type === "pop_form") return own.some((s) => s.content.kind === "form");
   if (d.type === "demo_content") {
     const c = demoChoice(d);
     return c === "laptop" || (c === "loop" && own.some((s) => s.content.kind !== "form"));
   }
   return own.length > 0;
 }
+
+/** The uploads DDN reviews on a task: one per kit slot, the details form, the setup choice, or the latest file. */
+export interface ReviewPiece {
+  key: string;
+  label: string;
+  sub?: Submission;
+}
+
+export function reviewPieces(d: Deliverable): ReviewPiece[] {
+  if (d.type === "proof" || d.type === "pop_report") return [];
+  const own = d.submissions.filter((s) => !s.isProof);
+  const lastForm = [...own].reverse().find((s) => s.content.kind === "form");
+  const lastFile = [...own].reverse().find((s) => s.content.kind !== "form" && !s.slot);
+  if (d.slots?.length || d.type === "profile") {
+    const k = kitProgress(d);
+    return [
+      ...(d.type === "profile" ? [{ key: "details", label: "Name and title", sub: lastForm }] : []),
+      ...k.slots.map((sl) => ({ key: sl, label: KIT_SLOTS[sl].label, sub: k.latest[sl] })),
+    ];
+  }
+  if (d.type === "content_brief") return [{ key: "messaging", label: "Messaging", sub: lastForm }, ...(lastFile ? [{ key: "file", label: "Graphics", sub: lastFile }] : [])];
+  if (d.type === "demo_content") return [{ key: "setup", label: "Screen setup", sub: lastForm }, ...(demoChoice(d) === "loop" ? [{ key: "file", label: "Loop", sub: lastFile }] : [])];
+  if (d.type === "pop_form") return [{ key: "form", label: "Request", sub: lastForm }];
+  return [{ key: "file", label: TYPE_INFO[d.type].label, sub: lastFile ?? lastForm }];
+}
+
+/**
+ * A task's status, worked out from its uploads and their reviews:
+ * anything sent back means changes requested; every piece approved means approved (with edits if any were);
+ * otherwise submitted or in review. Missing pieces keep it with the participant.
+ */
+export function rollUpReviews(d: Deliverable): Status {
+  const pieces = reviewPieces(d);
+  if (!pieces.length) return d.status;
+  const reviews = pieces.map((p) => p.sub?.review?.status);
+  if (reviews.includes("changes_requested")) return "changes_requested";
+  if (!isComplete(d)) return d.status === "changes_requested" ? "changes_requested" : "not_started";
+  if (reviews.every(Boolean)) return reviews.includes("approved_with_changes") ? "approved_with_changes" : "approved";
+  return reviews.some(Boolean) ? "in_review" : "submitted";
+}
+
+export const REVIEW_LABEL: Record<UploadReview["status"], string> = { approved: "Approved", approved_with_changes: "Approved with edits", changes_requested: "Changes requested" };
 
 export const STATUS_LABEL: Record<Status, string> = {
   not_started: "Not started",
