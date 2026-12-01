@@ -8,26 +8,27 @@ import { Button } from "@/components/ui/button";
 
 function Redeem() {
   const params = useSearchParams();
-  const { state, redeemLink } = useStore();
+  const { redeemLink } = useStore();
   const router = useRouter();
   const token = params.get("token") ?? "";
-  // Decide validity once, on arrival: redeeming removes the link from state.
-  const [valid] = React.useState(() => state.links.some((l) => l.token === token));
-  const done = React.useRef(false);
+  const [failed, setFailed] = React.useState(false);
+  const started = React.useRef(false);
 
   React.useEffect(() => {
-    if (!valid || done.current) return;
-    done.current = true;
-    const p = redeemLink(token);
-    if (p) router.replace(p.role === "admin" ? "/admin/" : "/portal/");
-  }, [valid, token, redeemLink, router]);
+    if (started.current) return;
+    started.current = true;
+    redeemLink(token).then((p) => {
+      if (p) router.replace(p.role === "admin" ? "/admin/" : "/portal/");
+      else setFailed(true);
+    });
+  }, [token, redeemLink, router]);
 
-  if (valid) return <p className="text-muted-foreground py-16 text-center">Signing you in…</p>;
+  if (!failed) return <p className="text-muted-foreground py-16 text-center">Signing you in…</p>;
   return (
     <div className="mx-auto max-w-md py-16 text-center">
-      <p className="mb-4">This sign-in link isn&apos;t valid. Request a fresh one.</p>
-      <Button asChild>
-        <Link href="/">Go to sign in</Link>
+      <p className="mb-4">This sign-in link isn&apos;t valid. Ask your DDN contact for a new one.</p>
+      <Button asChild variant="outline">
+        <Link href="/">Back</Link>
       </Button>
     </div>
   );

@@ -1,57 +1,35 @@
-// Mock file storage: the actual bytes live in this browser's IndexedDB, keyed by
-// submission id, so uploads can be opened and previewed. Stands in for Supabase
-// Storage. Seeded sample files have no bytes, so they can't be opened.
+// Uploaded files live in Supabase Storage (bucket "uploads"), named by the
+// submission or image id. Who can open one is decided by the storage rules in
+// supabase/schema.sql. Seeded sample files have no bytes, so they can't be opened.
 
-const DB = "erc-files";
-const STORE = "blobs";
+import { BUCKET, supabase } from "./supabase";
 
-function open(): Promise<IDBDatabase> {
-  return new Promise((resolve, reject) => {
-    const req = indexedDB.open(DB, 1);
-    req.onupgradeneeded = () => req.result.createObjectStore(STORE);
-    req.onsuccess = () => resolve(req.result);
-    req.onerror = () => reject(req.error);
-  });
-}
-
-async function run<T>(mode: IDBTransactionMode, fn: (s: IDBObjectStore) => IDBRequest<T>): Promise<T> {
-  const db = await open();
-  return new Promise((resolve, reject) => {
-    const tx = db.transaction(STORE, mode);
-    const req = fn(tx.objectStore(STORE));
-    req.onsuccess = () => resolve(req.result);
-    req.onerror = () => reject(req.error);
-  });
-}
+const cache = new Map<string, Promise<Blob | null>>();
 
 export async function putFile(id: string, file: Blob) {
-  try {
-    await run("readwrite", (s) => s.put(file, id));
-  } catch {
-    /* storage blocked or full: the upload still records, it just can't be previewed */
-  }
+  const { error } = await supabase.storage.from(BUCKET).upload(id, file, { contentType: file.type || undefined, upsert: false });
+  if (error) console.error("Upload failed", error.message);
+  cache.set(id, Promise.resolve(file));
 }
 
-export async function getFile(id: string): Promise<Blob | null> {
-  try {
-    return (await run<Blob | undefined>("readonly", (s) => s.get(id))) ?? null;
-  } catch {
-    return null;
+export function getFile(id: string): Promise<Blob | null> {
+  if (!cache.has(id)) {
+    const p = supabase.storage
+      .from(BUCKET)
+      .download(id)
+      .then(({ data }) => data ?? null)
+      .catch(() => null)
+      .then((b) => {
+        // Don't remember a miss: the file may not be shared with us yet.
+        if (!b) cache.delete(id);
+        return b;
+      });
+    cache.set(id, p);
   }
+  return cache.get(id)!;
 }
 
 export async function deleteFile(id: string) {
-  try {
-    await run("readwrite", (s) => s.delete(id));
-  } catch {
-    /* ignore */
-  }
-}
-
-export async function clearFiles() {
-  try {
-    await run("readwrite", (s) => s.clear());
-  } catch {
-    /* ignore */
-  }
+  cache.delete(id);
+  await supabase.storage.from(BUCKET).remove([id]);
 }

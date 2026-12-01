@@ -8,7 +8,11 @@ import { cn } from "@/lib/utils";
 import { formatDate } from "@/lib/rules";
 
 const ADMIN_NAV = [
-  { href: "/admin/", label: "Agenda", match: ["/admin", "/admin/sponsor", "/admin/speaker"] },
+  {
+    href: "/admin/",
+    label: "Agenda",
+    match: ["/admin", "/admin/sponsor", "/admin/speaker"],
+  },
   { href: "/admin/items/", label: "All items", match: ["/admin/items"] },
   { href: "/admin/settings/", label: "Setup", match: ["/admin/settings"] },
 ];
@@ -52,7 +56,16 @@ function ViewSwitcher() {
 }
 
 export function AppShell({ children }: { children: React.ReactNode }) {
-  const { me, state, signOut, resetDemo, canSwitch } = useStore();
+  const {
+    me,
+    state,
+    signOut,
+    resetDemo,
+    canSwitch,
+    canReset,
+    saveError,
+    reload,
+  } = useStore();
   const pathname = usePathname();
   const router = useRouter();
   const ev = state.events[0];
@@ -61,29 +74,65 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   return (
     <div className="min-h-screen">
       <div className="bg-muted text-muted-foreground border-b px-4 py-1.5 text-center text-xs">
-        Proof of concept. Mock data stored in this browser only. No emails are sent.{" "}
-        <button
-          className="underline underline-offset-2"
-          onClick={() => {
-            if (confirm("Reset all demo data back to the SC26 sample?")) {
-              resetDemo();
-              router.push(isAdmin ? "/admin/" : me ? "/portal/" : "/");
-            }
-          }}
-        >
-          Reset demo data
-        </button>
+        Proof of concept. Everyone testing shares this data. No emails are sent.
+        {canReset && (
+          <>
+            {" "}
+            <button
+              className="underline underline-offset-2"
+              onClick={async () => {
+                if (
+                  confirm(
+                    "Reset all data back to the SC26 sample for everyone? Uploads and changes are lost. Sign-in links keep working.",
+                  )
+                ) {
+                  await resetDemo();
+                  router.push("/admin/");
+                }
+              }}
+            >
+              Reset demo data
+            </button>
+          </>
+        )}
       </div>
+      {saveError && (
+        <div className="bg-destructive/10 text-destructive flex flex-wrap items-center justify-center gap-3 border-b px-4 py-2 text-center text-sm">
+          {saveError}
+          <button
+            className="font-semibold underline underline-offset-2"
+            onClick={() => reload()}
+          >
+            Reload
+          </button>
+        </div>
+      )}
       <header className="bg-brand-deep text-white">
         <div className="mx-auto flex max-w-7xl flex-wrap items-center gap-x-6 gap-y-2 px-4 py-3">
-          <Link href={me ? (isAdmin ? "/admin/" : "/portal/") : "/"} className="flex items-center gap-3 leading-tight">
+          <Link
+            href={me ? (isAdmin ? "/admin/" : "/portal/") : "/"}
+            className="flex items-center gap-3 leading-tight"
+          >
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={`${process.env.NEXT_PUBLIC_BASE_PATH || ""}/brand/ddn-vortex-fc.png`} alt="DDN" className="size-9" />
+            <img
+              src={`${process.env.NEXT_PUBLIC_BASE_PATH || ""}/brand/ddn-vortex-fc.png`}
+              alt="DDN"
+              className="size-9"
+            />
             <span className="flex flex-col">
-            <span className="font-semibold">DDN Event Resource Center</span>
-            <span className="text-xs text-white/70">
-              {ev.name} · {formatDate(ev.startDate, { month: "short", day: "numeric" })} to {formatDate(ev.endDate, { month: "short", day: "numeric", year: "numeric" })}
-            </span>
+              <span className="font-semibold">DDN Event Resource Center</span>
+              {ev && (
+                <span className="text-xs text-white/70">
+                  {ev.name} ·{" "}
+                  {formatDate(ev.startDate, { month: "short", day: "numeric" })}{" "}
+                  to{" "}
+                  {formatDate(ev.endDate, {
+                    month: "short",
+                    day: "numeric",
+                    year: "numeric",
+                  })}
+                </span>
+              )}
             </span>
           </Link>
           {isAdmin && (
@@ -95,7 +144,12 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   <Link
                     key={n.href}
                     href={n.href}
-                    className={cn("rounded-md px-3 py-1.5 text-sm", active ? "bg-white/12 font-semibold text-white shadow-[inset_0_1px_3px_rgba(0,0,0,0.45)] ring-1 ring-white/15" : "text-white/70 hover:bg-white/5 hover:text-white")}
+                    className={cn(
+                      "rounded-md px-3 py-1.5 text-sm",
+                      active
+                        ? "bg-white/12 font-semibold text-white shadow-[inset_0_1px_3px_rgba(0,0,0,0.45)] ring-1 ring-white/15"
+                        : "text-white/70 hover:bg-white/5 hover:text-white",
+                    )}
                   >
                     {n.label}
                   </Link>
@@ -109,14 +163,16 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               <>
                 <span className="hidden text-right text-sm leading-tight sm:block">
                   {me.name}
-                  <span className="block text-xs text-white/70">{me.role === "admin" ? "Admin" : me.company}</span>
+                  <span className="block text-xs text-white/70">
+                    {me.role === "admin" ? "Admin" : me.company}
+                  </span>
                 </span>
                 <Button
                   variant="outline"
                   size="sm"
                   className="border-white/30 bg-transparent text-white hover:bg-white/10 hover:text-white"
-                  onClick={() => {
-                    signOut();
+                  onClick={async () => {
+                    await signOut();
                     router.push("/");
                   }}
                 >
@@ -133,7 +189,13 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 }
 
 /** Gate a page by role. Renders a sign-in prompt instead of redirecting, which keeps static export simple. */
-export function RequireRole({ role, children }: { role?: "admin"; children: React.ReactNode }) {
+export function RequireRole({
+  role,
+  children,
+}: {
+  role?: "admin";
+  children: React.ReactNode;
+}) {
   const { me } = useStore();
   if (!me) {
     return (
@@ -158,12 +220,22 @@ export function RequireRole({ role, children }: { role?: "admin"; children: Reac
   return <>{children}</>;
 }
 
-export function PageHeader({ title, description, actions }: { title: string; description?: React.ReactNode; actions?: React.ReactNode }) {
+export function PageHeader({
+  title,
+  description,
+  actions,
+}: {
+  title: string;
+  description?: React.ReactNode;
+  actions?: React.ReactNode;
+}) {
   return (
     <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
       <div>
         <h1 className="text-3xl font-bold">{title}</h1>
-        {description && <p className="text-muted-foreground mt-1 text-sm">{description}</p>}
+        {description && (
+          <p className="text-muted-foreground mt-1 text-sm">{description}</p>
+        )}
       </div>
       {actions && <div className="flex flex-wrap gap-2">{actions}</div>}
     </div>

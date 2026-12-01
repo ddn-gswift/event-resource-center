@@ -1,37 +1,44 @@
 "use client";
 
 import * as React from "react";
-import { buildSeed, STATE_VERSION } from "./seed";
+import { STATE_VERSION } from "./seed";
+import { supabase } from "./supabase";
 import { rollUpReviews, reviewPieces, REVIEW_LABEL, rollUpParts, canEditPackage, isSuperAdmin, KIT_SLOTS, today } from "./rules";
-import { clearFiles, deleteFile, putFile } from "./files";
+import { deleteFile, putFile } from "./files";
 import { itemsAddedByPackage, openSpaces, sessionItems, sponsorshipItems } from "./generate";
 import type { Activity, UploadReview, PartStatus, Experience, AppState, Deliverable, EventRecord, KitSlot, PackageTemplate, Participant, Session, Sponsorship, Status, SubmissionContent } from "./types";
 
-// Mock backend. Everything lives in this browser's localStorage. Each action
-// here maps to one future Supabase call (insert, update, storage upload,
-// auth.signInWithOtp), so the UI does not change when the backend arrives.
+// Backed by Supabase. Actions change the state in memory first, then the
+// changed records are written to their tables (see sync below). Access rules
+// live in the database (supabase/schema.sql), so each person only loads what
+// they may see.
 
-const STATE_KEY = "erc-state";
-const SESSION_KEY = "erc-session";
-const SWITCH_KEY = "erc-switch-origin";
+/** Temporary "view as": who the switcher admin is looking at. */
+const VIEW_KEY = "erc-view-as";
 /** Temporary: this admin gets the "view as" switcher. */
 export const SWITCHER_ADMIN_ID = "p_admin_brand";
 
 const uid = (p: string) => `${p}_${Math.random().toString(36).slice(2, 9)}`;
+/** Personal link token: long and random, since it signs someone in. */
+const newToken = () => crypto.randomUUID().replace(/-/g, "") + crypto.randomUUID().replace(/-/g, "").slice(0, 8);
 const now = () => new Date().toISOString();
 
 interface Store {
   state: AppState;
   me: Participant | null;
-  signInWithEmail: (email: string) => { token: string } | { error: string };
-  redeemLink: (token: string) => Participant | null;
-  signInAs: (participantId: string) => void;
-  signOut: () => void;
+  /** Signs this browser in with a personal link. */
+  redeemLink: (token: string) => Promise<Participant | null>;
+  signOut: () => Promise<void>;
+  /** Set when a change didn't save. */
+  saveError: string;
+  reload: () => Promise<void>;
   /** Temporary view switcher. Who started switching, if anyone. */
   switchOrigin: string | null;
   canSwitch: boolean;
   switchTo: (participantId: string) => void;
-  resetDemo: () => void;
+  /** Super admin only. */
+  canReset: boolean;
+  resetDemo: () => Promise<void>;
 
   addParticipant: (p: Omit<Participant, "id">) => { participant: Participant; token: string } | { error: string };
   createLink: (participantId: string) => string;
@@ -74,66 +81,151 @@ interface Store {
 
 const StoreContext = React.createContext<Store | null>(null);
 
-function load(): AppState {
-  try {
-    const raw = localStorage.getItem(STATE_KEY);
-    if (raw) {
-      const parsed = JSON.parse(raw) as AppState;
-      if (parsed.version === STATE_VERSION) return parsed;
-    }
-  } catch {
-    /* fall through to seed */
+// Table per collection. Each row is { id, data } with data in the app's own shape.
+const TABLES = {
+  events: "events",
+  activities: "activities",
+  experiences: "experiences",
+  participants: "participants",
+  sessions: "sessions",
+  packages: "packages",
+  sponsorships: "sponsorships",
+  deliverables: "deliverables",
+  log: "log_entries",
+} as const;
+type Collection = keyof typeof TABLES;
+const COLLECTIONS = Object.keys(TABLES) as Collection[];
+
+const empty = (): AppState => ({ version: STATE_VERSION, events: [], activities: [], experiences: [], participants: [], sessions: [], packages: [], sponsorships: [], deliverables: [], log: [], links: [] });
+
+async function fetchAll(signedIn: boolean): Promise<AppState> {
+  const next = empty();
+  // Before sign-in only the event is readable (for the header).
+  const wanted = signedIn ? COLLECTIONS : (["events"] as Collection[]);
+  await Promise.all(
+    wanted.map(async (c) => {
+      const rows: { id: string; data: unknown }[] = [];
+      // Supabase returns at most 1000 rows per request.
+      for (let from = 0; ; from += 1000) {
+        const { data, error } = await supabase.from(TABLES[c]).select("id, data").order("id").range(from, from + 999);
+        if (error) throw new Error(error.message);
+        rows.push(...data);
+        if (data.length < 1000) break;
+      }
+      (next[c] as unknown[]) = rows.map((r) => r.data);
+    })
+  );
+  next.log.sort((a, b) => a.at.localeCompare(b.at));
+  return next;
+}
+
+/** Writes what changed between two states. New log entries are inserted, never rewritten. */
+async function push(before: AppState, after: AppState) {
+  const jobs: PromiseLike<{ error: { message: string } | null }>[] = [];
+  for (const c of COLLECTIONS) {
+    if (before[c] === after[c]) continue;
+    const table = TABLES[c];
+    const old = new Map((before[c] as { id: string }[]).map((r) => [r.id, JSON.stringify(r)]));
+    const now = new Map((after[c] as { id: string }[]).map((r) => [r.id, r]));
+    const added = [...now.values()].filter((r) => !old.has(r.id));
+    const changed = [...now.values()].filter((r) => old.has(r.id) && old.get(r.id) !== JSON.stringify(r));
+    const removed = [...old.keys()].filter((id) => !now.has(id));
+    if (added.length) jobs.push(supabase.from(table).insert(added.map((r) => ({ id: r.id, data: r }))));
+    for (const r of changed) jobs.push(supabase.from(table).update({ data: r, updated_at: new Date().toISOString() }).eq("id", r.id));
+    if (removed.length) jobs.push(supabase.from(table).delete().in("id", removed));
   }
-  return buildSeed();
+  const results = await Promise.all(jobs);
+  const failed = results.find((r) => r.error);
+  if (failed?.error) throw new Error(failed.error.message);
 }
 
 export function StoreProvider({ children }: { children: React.ReactNode }) {
   const [state, setState] = React.useState<AppState | null>(null);
-  const [meId, setMeId] = React.useState<string | null>(null);
-  const [switchOrigin, setSwitchOrigin] = React.useState<string | null>(null);
+  /** The participant this browser is signed in as. */
+  const [realId, setRealId] = React.useState<string | null>(null);
+  /** View as: someone else, for the switcher admin. */
+  const [viewId, setViewId] = React.useState<string | null>(null);
+  const [saveError, setSaveError] = React.useState("");
+  // The last state known to match the database. Changes are written against it.
+  const saved = React.useRef<AppState | null>(null);
+  const pending = React.useRef(0);
+  /** Links for people just added, written once the person is saved. */
+  const pendingLinks = React.useRef<{ token: string; participantId: string }[]>([]);
 
-  // Browser only: read storage after mount so the static HTML stays neutral.
-  React.useEffect(() => {
-    // Hydrating from localStorage, an external system, once on mount.
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    setState(load());
+  const load = React.useCallback(async () => {
+    const { data } = await supabase.auth.getSession();
+    let pid: string | null = null;
+    if (data.session) {
+      const r = await supabase.rpc("me");
+      pid = (r.data as string | null) ?? null;
+    }
+    const next = await fetchAll(!!pid);
+    saved.current = next;
+    setRealId(pid);
+    setState(next);
+    setSaveError("");
+    let view: string | null = null;
     try {
-      setMeId(localStorage.getItem(SESSION_KEY));
-      setSwitchOrigin(localStorage.getItem(SWITCH_KEY));
+      view = localStorage.getItem(VIEW_KEY);
     } catch {
       /* ignore */
     }
+    setViewId(pid === SWITCHER_ADMIN_ID ? view : null);
+    return { state: next, pid };
   }, []);
 
   React.useEffect(() => {
-    if (!state) return;
-    try {
-      localStorage.setItem(STATE_KEY, JSON.stringify(state));
-    } catch {
-      /* storage full or blocked: keep working in memory */
-    }
+    // Loading from Supabase, an external system, once on mount.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    load().catch((e) => {
+      console.error(e);
+      setSaveError("Couldn't reach the database. Check your connection and reload.");
+      saved.current = empty();
+      setState(empty());
+    });
+    // Pick up other people's changes when coming back to the tab.
+    const onVisible = () => {
+      if (document.visibilityState === "visible" && pending.current === 0) load().catch(() => {});
+    };
+    document.addEventListener("visibilitychange", onVisible);
+    return () => document.removeEventListener("visibilitychange", onVisible);
+  }, [load]);
+
+  // Write changes to Supabase as they happen.
+  React.useEffect(() => {
+    const before = saved.current;
+    if (!state || !before || before === state) return;
+    saved.current = state;
+    pending.current += 1;
+    push(before, state)
+      .then(async () => {
+        const links = pendingLinks.current.splice(0);
+        if (!links.length) return;
+        const { error } = await supabase.from("access_links").insert(links.map((l) => ({ token: l.token, participant_id: l.participantId })));
+        if (error) throw new Error(error.message);
+      })
+      .catch((e: Error) => {
+        console.error(e);
+        setSaveError(`A change didn't save (${e.message}). Reload to see the current data.`);
+      })
+      .finally(() => {
+        pending.current -= 1;
+      });
   }, [state]);
 
-  const persistSession = (id: string | null) => {
-    setMeId(id);
+  const persistView = (id: string | null) => {
+    setViewId(id);
     try {
-      if (id) localStorage.setItem(SESSION_KEY, id);
-      else localStorage.removeItem(SESSION_KEY);
+      if (id) localStorage.setItem(VIEW_KEY, id);
+      else localStorage.removeItem(VIEW_KEY);
     } catch {
       /* ignore */
     }
   };
 
-  const persistOrigin = (id: string | null) => {
-    setSwitchOrigin(id);
-    try {
-      if (id) localStorage.setItem(SWITCH_KEY, id);
-      else localStorage.removeItem(SWITCH_KEY);
-    } catch {
-      /* ignore */
-    }
-  };
-
+  const meId = viewId ?? realId;
+  const switchOrigin = viewId ? realId : null;
+  const realMe = state && realId ? state.participants.find((p) => p.id === realId) ?? null : null;
   const me = state && meId ? state.participants.find((p) => p.id === meId) ?? null : null;
 
   const update = React.useCallback((fn: (s: AppState) => AppState) => setState((s) => (s ? fn(s) : s)), []);
@@ -154,38 +246,43 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     state,
     me,
 
-    signInWithEmail(email) {
-      const p = state.participants.find((x) => x.email.toLowerCase() === email.trim().toLowerCase());
-      if (!p) return { error: "No invite found for that email. Ask your DDN contact to add you." };
-      const token = uid("ml");
-      update((s) => ({ ...s, links: [...s.links, { token, participantId: p.id, createdAt: now() }] }));
-      return { token };
+    async redeemLink(token) {
+      let { data } = await supabase.auth.getSession();
+      if (!data.session) {
+        const r = await supabase.auth.signInAnonymously();
+        if (r.error) {
+          console.error(r.error);
+          return null;
+        }
+        data = { session: r.data.session };
+      }
+      if (!data.session) return null;
+      const r = await supabase.rpc("claim_link", { link: token });
+      const pid = (r.data as string | null) ?? null;
+      if (!pid) return null;
+      persistView(null);
+      const loaded = await load();
+      return loaded.state.participants.find((p) => p.id === pid) ?? null;
     },
-    redeemLink(token) {
-      const link = state.links.find((l) => l.token === token);
-      if (!link) return null;
-      // Links work once.
-      update((s) => ({ ...s, links: s.links.filter((l) => l.token !== token) }));
-      persistSession(link.participantId);
-      return state.participants.find((p) => p.id === link.participantId) ?? null;
+    async signOut() {
+      persistView(null);
+      await supabase.auth.signOut();
+      await load();
     },
-    signInAs(participantId) {
-      persistSession(participantId);
-    },
-    signOut() {
-      persistSession(null);
-      persistOrigin(null);
+    saveError,
+    async reload() {
+      await load();
     },
     switchOrigin,
-    canSwitch: switchOrigin === SWITCHER_ADMIN_ID || meId === SWITCHER_ADMIN_ID,
+    canSwitch: realId === SWITCHER_ADMIN_ID,
     switchTo(participantId) {
-      const origin = switchOrigin ?? meId;
-      persistOrigin(participantId === origin ? null : origin);
-      persistSession(participantId);
+      persistView(participantId === realId ? null : participantId);
     },
-    resetDemo() {
-      clearFiles();
-      setState(buildSeed());
+    canReset: isSuperAdmin(realMe),
+    async resetDemo() {
+      const r = await supabase.rpc("reset_demo");
+      if (r.error) setSaveError(r.error.message);
+      await load();
     },
 
     addParticipant(input) {
@@ -193,18 +290,23 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         return { error: "Someone with that email is already added." };
       }
       const participant: Participant = { ...input, id: uid("p") };
-      const token = uid("ml");
+      const token = newToken();
+      // The link is written after the person, who must exist for it to work.
+      pendingLinks.current.push({ token, participantId: participant.id });
       update((s) =>
         logEntry(
-          { ...s, participants: [...s.participants, participant], links: [...s.links, { token, participantId: participant.id, createdAt: now() }] },
+          { ...s, participants: [...s.participants, participant] },
           `Added ${participant.name} (${participant.role.replace("_", " ")}) and sent invite`
         )
       );
       return { participant, token };
     },
     createLink(participantId) {
-      const token = uid("ml");
-      update((s) => ({ ...s, links: [...s.links, { token, participantId, createdAt: now() }] }));
+      const token = newToken();
+      supabase
+        .from("access_links")
+        .insert({ token, participant_id: participantId })
+        .then(({ error }) => error && setSaveError(`The sign-in link didn't save (${error.message}).`));
       return token;
     },
 

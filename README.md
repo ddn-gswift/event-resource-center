@@ -6,7 +6,7 @@ This is a proof of concept. The data is sample data from SC26 Chicago, kept in y
 
 ## Try it
 
-Sign in from the demo accounts list, or type a sample email (for example `dana.whitfield@example.com`) to see the magic link step. Signed in as Alex Morgan, the amber "View as" menu switches to anyone else. It's temporary and only Alex has it (`ViewSwitcher` in `src/components/app-shell.tsx`).
+Sign in with a personal link (`/auth/?token=...`). Admins make one for anyone with "Copy follow-up email" or the link button in People. Signed in as Alex Morgan, the amber "View as" menu switches to anyone else. It's temporary and only Alex has it (`ViewSwitcher` in `src/components/app-shell.tsx`).
 
 Admins:
 
@@ -64,7 +64,7 @@ Uploads are checked when they arrive:
 - Headshot: JPG or PNG, at least 2048 x 2048px
 - Logos: SVG, AI or EPS as they are, or PNG at 2048px or more on the longest edge
 
-Files are kept in the browser (IndexedDB) so they can be opened. Images, video and PDFs preview in place and other files download. People can delete their own files until the task locks or is approved. Admins can delete any file. The sample files in the demo data have nothing to open.
+Files are kept in Supabase Storage (bucket `uploads`). Images, video and PDFs preview in place and other files download. People can delete their own files until the task locks or is approved. Admins can delete any file. The sample files in the demo data have nothing to open.
 
 ## Seed data
 
@@ -83,7 +83,15 @@ Pushing to `main` builds a static export and deploys it to GitHub Pages (`.githu
 
 ## Stack
 
-Next.js (static export), ShadCN components, Tailwind. Next step for a working v1 is Supabase for the database, magic link sign-in, file storage and scheduled reminders.
+Next.js (static export), ShadCN components, Tailwind, Supabase.
+
+## Supabase
+
+- **Setup.** Run `supabase/setup.sql` in the Supabase SQL Editor. It makes the tables, access rules and the `uploads` bucket, loads the sample data and prints the first sign-in link. Turn on anonymous sign-ins (Authentication, Sign In / Providers). Rebuild it after changing the schema or sample data with `python3 scripts/build-setup-sql.py`.
+- **Tables.** One per kind of record (events, activities, experiences, participants, sessions, packages, sponsorships, deliverables, log_entries), each row `{ id, data }` in the app's own shape. The app changes state in memory and writes the changed rows (`push` in `src/lib/store.tsx`).
+- **Sign-in.** A personal link signs the browser in anonymously, then `claim_link` ties it to one participant. Links can be used again and stop working when the person is removed.
+- **Access.** Row level security in `supabase/schema.sql`. Admins see everything. Speakers see their sessions and tasks. Sponsor contacts see their company's sponsorships and tasks. Only admins change role, company or email.
+- **Reset.** Super admins can reset to the sample data from the banner. Sign-in links keep working.
 
 ## Times
 
