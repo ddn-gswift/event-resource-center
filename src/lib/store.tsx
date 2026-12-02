@@ -27,7 +27,7 @@ interface Store {
   state: AppState;
   me: Participant | null;
   /** Signs this browser in with a personal link. */
-  redeemLink: (token: string) => Promise<Participant | null>;
+  redeemLink: (token: string) => Promise<{ participant?: Participant; error?: string }>;
   signOut: () => Promise<void>;
   /** Set when a change didn't save. */
   saveError: string;
@@ -250,19 +250,18 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       let { data } = await supabase.auth.getSession();
       if (!data.session) {
         const r = await supabase.auth.signInAnonymously();
-        if (r.error) {
-          console.error(r.error);
-          return null;
-        }
+        if (r.error) return { error: `Sign-in failed: ${r.error.message}` };
         data = { session: r.data.session };
       }
-      if (!data.session) return null;
+      if (!data.session) return { error: "Sign-in failed: no session." };
       const r = await supabase.rpc("claim_link", { link: token });
+      if (r.error) return { error: `Link check failed: ${r.error.message}` };
       const pid = (r.data as string | null) ?? null;
-      if (!pid) return null;
+      if (!pid) return { error: "This sign-in link isn't valid. Ask your DDN contact for a new one." };
       persistView(null);
       const loaded = await load();
-      return loaded.state.participants.find((p) => p.id === pid) ?? null;
+      const participant = loaded.state.participants.find((p) => p.id === pid);
+      return participant ? { participant } : { error: "Signed in, but your record couldn't be loaded." };
     },
     async signOut() {
       persistView(null);
